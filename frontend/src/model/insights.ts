@@ -7,10 +7,12 @@
  *  its daily rate, what was typed in as a total is taken as done, and a category with nothing yet is expected to reach
  *  its budget (or its usual amount when it has none). */
 
+import { money } from "./format";
 import { Book, MONTHS, MONTHS_LONG, prevYM } from "./ledger";
 import type { Category, YM } from "./types";
 
-const k = (v: number) => Math.round(v).toLocaleString("en-US");
+// money() so "Hide amounts" covers these sentences too
+const k = (v: number) => money(v);
 
 /** The months before `ym` that have any figures, newest first, at most `n`. */
 function priorMonths(book: Book, ym: YM, n = 3): YM[] {

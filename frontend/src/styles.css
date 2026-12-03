@@ -1020,3 +1020,14 @@ select.ghost-select:hover { border-color: var(--line); }
 .plan-left.good { background: color-mix(in srgb, var(--good) 12%, transparent); }
 .plan-left.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .plan-left.bad { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
+
+/* Health: where to look first (model/tips.ts) */
+.tips { margin-bottom: 14px; }
+.tips .panel-h h3 { display: inline-flex; align-items: center; gap: 6px; }
+.tip-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.tip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.tip:first-child { border-top: 0; }
+.tip-body p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); text-wrap: pretty; max-width: 72ch; }
+.tip-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.tip-gain b { font-family: var(--f-num); font-size: 16px; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .tip { grid-template-columns: 1fr; } .tip-side { flex-direction: row; align-items: baseline; justify-content: space-between; text-align: left; } }
