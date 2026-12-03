@@ -26,6 +26,7 @@ import { UpdateNotice } from "./ui/Updates";
 import { LockScreen, lockState, useIdleLock, useLockStatus } from "./ui/Lock";
 import { setAmountsHidden } from "./model/format";
 import { HealthView } from "./views/HealthView";
+import { ReviewView } from "./views/ReviewView";
 import { NetWorthView } from "./views/NetWorthView";
 import { MonthView } from "./views/MonthView";
 import { SettingsView } from "./views/SettingsView";
@@ -360,6 +361,7 @@ export default function App() {
             {tab === "funds" && <FundsView />}
             {tab === "allocation" && <AllocationView />}
             {tab === "health" && <HealthView />}
+            {tab === "review" && <ReviewView />}
             {tab === "networth" && <NetWorthView />}
             {tab === "categories" && <CategoriesView />}
             {tab === "settings" && <SettingsView version={version} onRestored={restored} saveNow={saveNow} backupNow={backupNow} lockNow={() => void lockNow()} />}
