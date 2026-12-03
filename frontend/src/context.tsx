@@ -46,6 +46,8 @@ export type View = {
 
 export type Ctx = {
   book: Book;
+  /** "Hide amounts" is on: money() shows dots (model/format.ts); here so pages redraw when it changes */
+  hidden: boolean;
   /** live exchange rates for the main currency, or null until they load (or when offline with nothing cached) */
   rates: Rates | null;
   ratesError: string;

@@ -411,32 +411,66 @@ def list_backups() -> list[dict]:
     for path in sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         body = read_json(path, {})
         kind = re.match(r"(auto|manual|before-restore|before-update)-", path.name)
-        out.append({"name": path.name, "kind": kind.group(1) if kind else path.name.split("-", 1)[0], "taken": body.get("taken", ""),
-                    "years": sorted((body.get("years") or {}).keys()), "size": path.stat().st_size})
+        years = body.get("years") if isinstance(body, dict) else None
+        out.append({"name": path.name, "kind": kind.group(1) if kind else path.name.split("-", 1)[0],
+                    "taken": body.get("taken", "") if isinstance(body, dict) else "",
+                    "years": sorted(years.keys()) if isinstance(years, dict) else [], "size": path.stat().st_size,
+                    "check": _check_body(body)})
     return out
 
 
-@_locked
-def restore(name: str) -> dict:
-    if not re.fullmatch(r"(auto|manual|before-restore|before-update)-[0-9-]+\.json", name):
+BACKUP_NAME = r"(auto|manual|before-restore|before-update)-[0-9-]+\.json"
+
+
+def _backup_body(name: str) -> dict:
+    if not re.fullmatch(BACKUP_NAME, name):
         raise LedgerError("No such backup.")
-    path = _backups_dir() / name
-    body = read_json(path, None)
+    body = read_json(_backups_dir() / name, None)
     if not isinstance(body, dict):
-        raise LedgerError("No such backup.")
-    # validate everything before touching the live ledger
+        raise LedgerError("That backup can't be read: the file is damaged or empty.")
+    return body
+
+
+def _validate_backup(body: dict) -> tuple["Settings | None", dict[int, "YearDoc"]]:
+    """Everything a restore would write, checked the way a save is. Raises LedgerError saying what's wrong."""
     years = body.get("years") or {}
     try:
         settings = Settings.model_validate(body["settings"]) if body.get("settings") else None
         if settings:
             _check_settings(settings)
+        if not isinstance(years, dict):
+            raise LedgerError("its years aren't readable")
         docs = {}
         for y, d in years.items():
             if not re.fullmatch(r"\d{4}", str(y)):
                 raise LedgerError(f"it holds a year called {y!r}")
             docs[_check_year(int(y))] = YearDoc.model_validate({k: v for k, v in d.items() if k != "year"})
-    except (ValidationError, ValueError, AttributeError) as e:
+    except (ValidationError, ValueError, AttributeError, TypeError) as e:
         raise LedgerError(f"That backup can't be restored: {e}")
+    return settings, docs
+
+
+def _check_body(body: object) -> dict:
+    """Would this backup restore? {"ok": True} or {"ok": False, "problem": "..."}, without changing anything."""
+    if not isinstance(body, dict) or not body:
+        return {"ok": False, "problem": "The file is damaged or empty."}
+    try:
+        _validate_backup(body)
+        return {"ok": True}
+    except LedgerError as e:
+        return {"ok": False, "problem": str(e)}
+
+
+def read_backup(name: str) -> dict:
+    """A backup's content as the page reads a ledger, to show what restoring it would change."""
+    body = _backup_body(name)
+    _validate_backup(body)
+    return {"settings": body.get("settings"), "years": body.get("years") or {}, "taken": body.get("taken", "")}
+
+
+@_locked
+def restore(name: str) -> dict:
+    settings, docs = _validate_backup(_backup_body(name))  # everything checked before touching the live ledger
     _snapshot(f"before-restore-{datetime.now().strftime('%Y-%m-%d-%H%M%S')}.json")
     # write the backup's years first, then remove the ones it doesn't have: a failure part-way leaves
     # every year readable (and the before-restore snapshot holds the rest)

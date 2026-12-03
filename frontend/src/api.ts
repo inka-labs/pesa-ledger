@@ -10,6 +10,10 @@ export class ApiError extends Error {
   }
 }
 
+/** Called when the server answers 423: the PIN lock closed the ledger (ui/Lock.tsx shows the lock screen). */
+let onLocked: (() => void) | null = null;
+export function whenLocked(fn: (() => void) | null) { onLocked = fn; }
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let r: Response;
   try {
@@ -24,6 +28,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* not JSON */
     }
+    if (r.status === 423 && !path.startsWith("/api/lock")) onLocked?.();
     throw new ApiError(r.status, detail || r.statusText);
   }
   return (r.status === 204 ? undefined : await r.json()) as T;
@@ -34,7 +39,7 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
 export type Version = { version: string; name: string; platform: string; home: string; autostart: { supported: boolean; enabled: boolean } };
 /** `problems`: files the server couldn't read and set aside (it never overwrites them). */
 export type Stored = { settings: Settings | null; years: Record<string, Partial<YearDoc>>; problems?: string[] };
-export type Backup = { name: string; kind: string; taken: string; years: string[]; size: number };
+export type Backup = { name: string; kind: string; taken: string; years: string[]; size: number; check?: { ok: boolean; problem?: string } };
 
 export type UpdateJob = {
   state: "idle" | "downloading" | "installing" | "failed";
@@ -60,6 +65,10 @@ export type UpdateStatus = {
   failed_attempt: { version: string; from: string; at: string; step?: string | null } | null;
 };
 
+/** backend/pesa_ledger/lock.py status() */
+export type LockStatus = { set: boolean; unlocked: boolean; idle_minutes: number; idle_choices: number[]; digits: [number, number] };
+export type BackupContent = { settings: Settings | null; years: Record<string, Partial<YearDoc>>; taken: string };
+
 export const api = {
   version: () => call<Version>("/api/version"),
   ledger: () => call<Stored>("/api/ledger"),
@@ -68,10 +77,18 @@ export const api = {
   deleteYear: (y: string) => call<void>(`/api/years/${y}`, { method: "DELETE" }),
   backups: () => call<{ backups: Backup[]; folder: string }>("/api/backups"),
   backupNow: () => call<{ name: string }>("/api/backups", { method: "POST" }),
+  backup: (name: string) => call<BackupContent>(`/api/backups/${encodeURIComponent(name)}`),
   restore: (name: string) => call<Stored>(`/api/backups/${encodeURIComponent(name)}/restore`, { method: "POST" }),
   rates: (base: string, refresh = false) => call<Rates>(`/api/rates?base=${encodeURIComponent(base)}${refresh ? "&refresh=true" : ""}`),
   reveal: () => call<void>("/api/reveal", { method: "POST" }),
   quit: () => call<void>("/api/quit", { method: "POST" }),
+  lock: () => call<LockStatus>("/api/lock"),
+  unlock: (pin: string) => call<{ unlocked: boolean }>("/api/lock/unlock", json("POST", { pin })),
+  lockNow: () => call<LockStatus>("/api/lock/now", { method: "POST" }),
+  lockTouch: () => call<LockStatus>("/api/lock/touch", { method: "POST" }),
+  setPin: (next: string, current?: string, idle_minutes?: number) => call<LockStatus>("/api/lock/pin", json("PUT", { new: next, current, idle_minutes })),
+  setLockIdle: (minutes: number) => call<LockStatus>("/api/lock/idle", json("PUT", { minutes })),
+  removePin: (current: string) => call<LockStatus>("/api/lock/remove", json("POST", { current })),
   updates: () => call<UpdateStatus>("/api/updates"),
   checkUpdates: () => call<UpdateStatus>("/api/updates/check", { method: "POST" }),
   setUpdatePrefs: (check: boolean) => call<UpdateStatus>("/api/updates/prefs", json("PUT", { check })),
