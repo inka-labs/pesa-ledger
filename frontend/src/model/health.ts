@@ -1,14 +1,18 @@
 /** Is the money going where it should? Each check compares the ledger with a common rule of thumb and says
  *  good / warn / bad, with the figures behind it. One-offs are left out throughout: they'd make a usual
  *  month look unusual. Rules: savings ≥ 20% of income (50/30/20), rent ≤ 30% of income, an emergency fund
- *  of at least 6 months of essential costs (more when income varies), spending growing no faster than income. */
+ *  of at least 6 months of essential costs (more when income varies), spending growing no faster than income,
+ *  debt repayments under 20% of income (lenders stop at about 36%), net worth growing, income keeping ahead of
+ *  inflation, and how far net worth is from 25 years of spending (the 4% rule). */
 
+import { money } from "./format";
 import { addMonths, Book, MONTHS, nextYM, fmtYM } from "./ledger";
 import { allocate, period, ruleById } from "./allocation";
 import type { YM } from "./types";
 
 export type Tone = "good" | "warn" | "bad" | "info";
-export type CheckId = "savings" | "ef" | "fixed" | "rent" | "growth" | "negative" | "funds" | "income" | "rule";
+export type CheckId = "savings" | "ef" | "fixed" | "rent" | "growth" | "negative" | "funds" | "income" | "rule"
+  | "debt" | "networth" | "fi" | "earning" | "sources";
 export type Check = {
   id: CheckId;
   title: string;
@@ -24,7 +28,8 @@ export type Check = {
 };
 
 const pc = (x: number) => `${Math.round(x * 100)}%`;
-const k = (v: number) => Math.round(v).toLocaleString("en-US");
+// money() so "Hide amounts" covers these sentences too
+const k = (v: number) => money(v);
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const median = (xs: number[]) => {
   if (!xs.length) return 0;
@@ -48,6 +53,7 @@ export function healthStats(book: Book) {
   const sd = Math.sqrt(mean(incomes.map((v) => (v - avgIncome) ** 2)));
   const totalIncome = window.reduce((s, w) => s + w.t.income, 0);
   const totalSaved = window.reduce((s, w) => s + w.t.saved, 0);
+  const totalSpent = window.reduce((s, w) => s + w.t.spent, 0);
 
   // essential costs a month: the higher of the last three recorded months and next month's budget,
   // so a new, higher rent counts from the month it's budgeted
@@ -61,7 +67,7 @@ export function healthStats(book: Book) {
 
   return {
     window, months: window.length, avgIncome, typicalIncome: median(incomes), lowIncome: incomes.length ? Math.min(...incomes) : 0,
-    cv: avgIncome ? sd / avgIncome : 0, savingsRate: totalIncome ? totalSaved / totalIncome : 0, totalIncome,
+    cv: avgIncome ? sd / avgIncome : 0, savingsRate: totalIncome ? totalSaved / totalIncome : 0, totalIncome, totalSaved, totalSpent,
     essential, essentials, essentialsFromBudget: nextPlan > mean(recent),
     negative: window.filter((w) => w.t.left < 0).map((w) => w.ym),
   };
@@ -90,6 +96,40 @@ export function rentCategory(book: Book) {
   const id = book.settings.health?.rent;
   if (id && book.cats[id]) return book.cats[id];
   return book.settings.cats.find((c) => /\brent\b/i.test(c.name) && book.effectOf(c.id) === "out") ?? null;
+}
+
+/** Money lenders' names and words that mark a category as paying off a debt, besides the categories linked to a
+ *  debt account on Net worth. Fuliza, M-Shwari, KCB M-Pesa, Tala, Branch and Hustler Fund are mobile loans. */
+const DEBT_WORDS = /\b(loan|loans|debt|debts|repay\w*|mortgage|credit card|hire purchase|hp|fuliza|m-?shwari|kcb m-?pesa|tala|branch|zenka|hustler fund|okolea|sacco loan|helb|overdraft)\b/i;
+
+/** The categories that pay off debts: linked to a debt account, or named like a loan. */
+export function debtCats(book: Book): string[] {
+  const linked = new Set(book.accounts(true).filter((a) => a.debt).flatMap((a) => a.cats));
+  return book.settings.cats
+    .filter((c) => book.effectOf(c.id) !== "in" && (linked.has(c.id) || DEBT_WORDS.test(c.name) || DEBT_WORDS.test(book.groups[c.group]?.name ?? "")))
+    .map((c) => c.id);
+}
+
+/** Net worth now and at the earliest month of the last 12 that has one (at least 3 months back). */
+export function netWorthChange(book: Book) {
+  const now = book.netWorth(book.today);
+  if (!now) return null;
+  for (let i = 12; i >= 3; i--) {
+    const ym = addMonths(book.today, -i);
+    const then = book.netWorth(ym);
+    if (then) return { now: now.total, then: then.total, months: i, from: ym, debts: now.debts };
+  }
+  return null;
+}
+
+/** Years until savings reach `target`, starting from `have`, adding `perYear` at the end of each year and
+ *  growing at `r` a year after inflation. Infinity when it never gets there. */
+export function yearsTo(target: number, have: number, perYear: number, r = 0.05): number {
+  if (have >= target) return 0;
+  if (r === 0) return perYear > 0 ? (target - have) / perYear : Infinity;
+  const top = target * r + perYear, bottom = have * r + perYear;
+  if (bottom <= 0 || top <= 0) return Infinity;
+  return Math.log(top / bottom) / Math.log(1 + r);
 }
 
 export function healthChecks(book: Book): Check[] {
@@ -219,6 +259,82 @@ export function healthChecks(book: Book): Check[] {
       id: "income", title: "Income", value: s.cv < 0.2 ? "Steady" : s.cv < 0.4 ? "Varies" : "Varies a lot",
       tone: "info", rule: "The more income varies, the bigger the emergency fund should be",
       detail: `Average ${k(s.avgIncome)} a month, typical ${k(s.typicalIncome)}, lowest ${k(s.lowIncome)} (it moves about ±${pc(s.cv)}). Plan essentials from the typical or lowest month, not the average.`,
+    });
+  }
+  // 10. Debt repayments against income (the debt-service ratio lenders use)
+  const dcats = debtCats(book);
+  const debtAccounts = book.accounts().filter((a) => a.debt);
+  const owed = debtAccounts.reduce((sum, a) => sum + (book.balanceAsOf(book.today, a.id)?.value ?? 0), 0);
+  const repaid = s.window.reduce((sum, w) => sum + dcats.reduce((x, cid) => x + (w.t.byCat[cid] || 0), 0), 0);
+  if ((repaid > 0 || owed > 0) && s.totalIncome > 0) {
+    const r = repaid / s.totalIncome;
+    out.push({
+      id: "debt", title: "Debt repayments", value: pc(r),
+      tone: r <= 0.2 ? "good" : r <= 0.36 ? "warn" : "bad",
+      rule: "Debt repayments under 20% of income; lenders stop lending at about 36%",
+      detail: `${repaid ? `About ${k(repaid / s.months)} a month went to paying off debts over the last ${s.months} months` : "Nothing recorded as paying off a debt in the last 12 months"}${owed > 0 ? `, and ${k(owed)} is still owed${s.avgIncome ? ` (${(owed / s.avgIncome).toFixed(1)} months of income)` : ""}` : ""}.`,
+    });
+  }
+
+  // 11. Net worth over the last year
+  const nw = netWorthChange(book);
+  if (nw) {
+    const d = nw.now - nw.then;
+    const rel = nw.then !== 0 ? d / Math.abs(nw.then) : null;
+    const savedSince = s.window.filter((w) => w.ym.y * 12 + w.ym.m > nw.from.y * 12 + nw.from.m).reduce((x, w) => x + w.t.saved, 0);
+    out.push({
+      id: "networth", title: "Net worth", value: `${d >= 0 ? "+" : "−"}${k(Math.abs(d))}`,
+      tone: rel == null ? (d > 0 ? "good" : "warn") : rel > 0.01 ? "good" : rel >= -0.01 ? "warn" : "bad",
+      rule: "Net worth growing year on year: what you own rising, what you owe falling",
+      detail: `From ${k(nw.then)} at the end of ${fmtYM(nw.from)} to ${k(nw.now)} now${rel != null ? ` (${d >= 0 ? "+" : "−"}${pc(Math.abs(rel))})` : ""}. You set aside ${k(savedSince)} in those ${nw.months} months${d > savedSince ? `; the other ${k(d - savedSince)} is returns, interest or debts paid down` : ""}.`,
+    });
+
+    // 12. How many years of spending net worth covers, and how far 25 years of it is
+    const perYearSpent = (s.totalSpent / s.months) * 12;
+    const perYearSaved = (s.totalSaved / s.months) * 12;
+    if (perYearSpent > 0) {
+      const years = nw.now / perYearSpent;
+      const target = 25 * perYearSpent;
+      const n = yearsTo(target, Math.max(0, nw.now), perYearSaved);
+      out.push({
+        id: "fi", title: "Years of spending saved", value: `${years.toFixed(1)} years`,
+        tone: years >= 25 ? "good" : "info",
+        rule: "25 years of spending is enough to live off its returns (the 4% rule)",
+        detail: `Net worth of ${k(nw.now)} against spending of about ${k(perYearSpent)} a year. 25 years of it is ${k(target)}.${years >= 25 ? "" : Number.isFinite(n) ? ` Saving ${k(perYearSaved)} a year, growing 5% a year above inflation, gets there in about ${Math.ceil(n)} years.` : " At the current rate of saving it isn't reached."}`,
+      });
+    }
+  }
+
+  // 13. Income this year against last, in real terms when inflation is known
+  const lastWithIncome = R.monthTotals(y, upto).income > 0 ? upto : upto - 1;
+  if (lastWithIncome >= 1) {
+    const a = R.rangeTotals(y, 1, lastWithIncome).income, b = R.rangeTotals(y - 1, 1, lastWithIncome).income;
+    if (a > 0 && b > 0) {
+      const g = (a - b) / b;
+      const inf = book.settings.health?.inflation;
+      const real = inf != null ? (1 + g) / (1 + inf / 100) - 1 : null;
+      const sign = (x: number) => `${x >= 0 ? "+" : "−"}${pc(Math.abs(x))}`;
+      out.push({
+        id: "earning", title: "Income growth", value: real != null ? `${sign(real)} real` : sign(g),
+        tone: real == null ? "info" : real >= 0 ? "good" : real >= -0.03 ? "warn" : "bad",
+        rule: "Income rising at least as fast as prices",
+        detail: `Jan–${MONTHS[lastWithIncome - 1]} ${y}: ${k(a)} came in, against ${k(b)} in the same months of ${y - 1} (${sign(g)}).${inf != null ? ` With prices up ${inf}% that's ${sign(real!)} in what it buys.` : " Add this year's inflation in the setup below to see it in real terms."}`,
+      });
+    }
+  }
+
+  // 14. How much rides on one source of income
+  const inCats = book.settings.cats.filter((c) => book.effectOf(c.id) === "in");
+  const bySource = inCats.map((c) => ({ c, v: s.window.reduce((x, w) => x + (w.t.byCat[c.id] || 0), 0) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+  if (bySource.length && s.totalIncome > 0) {
+    const top = bySource[0], share = top.v / s.totalIncome;
+    out.push({
+      id: "sources", title: "Sources of income", value: bySource.length === 1 ? "One" : `${pc(share)} from one`,
+      tone: "info",
+      rule: "A second source of income makes losing one easier to get through",
+      detail: bySource.length === 1
+        ? `All of the last ${s.months} months' income came from ${top.c.name}. The emergency fund is what covers a month without it.`
+        : `${top.c.name} brought in ${pc(share)} of it over the last ${s.months} months; ${bySource.slice(1, 4).map((x) => `${x.c.name} ${pc(x.v / s.totalIncome)}`).join(", ")}.`,
     });
   }
   return out;

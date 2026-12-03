@@ -131,10 +131,11 @@ class PayCycle(Strict):
 
 class Health(Strict):
     """What the Health page needs to know: the emergency fund ("a:<account>" or "g:<goal>"), the groups that
-    are essential costs, and the rent category."""
+    are essential costs, the rent category, and inflation over the last 12 months in percent (typed in)."""
     ef: Annotated[str, StringConstraints(pattern=r"^[ag]:[A-Za-z0-9_-]{1,40}$")] | None = None
     essential: list[Id] | None = None
     rent: Id | None = None
+    inflation: Annotated[float, Field(ge=-50, le=500, allow_inf_nan=False)] | None = None
 
 
 class GoalItem(Strict):

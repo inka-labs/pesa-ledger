@@ -45,7 +45,8 @@ export type AllocationSettings = {
   leftover?: boolean;
 };
 
-export type HealthSettings = { ef?: string | null; essential?: string[] | null; rent?: string | null };
+/** `inflation`: prices' rise over the last 12 months, in percent (Kenya's CPI from the KNBS), typed in by hand. */
+export type HealthSettings = { ef?: string | null; essential?: string[] | null; rent?: string | null; inflation?: number | null };
 export type Goal = {
   id: string;
   name: string;

@@ -134,6 +134,11 @@ def test_repeats_funds_accounts_and_balances(client, settings):
     assert saved.status_code == 200, saved.text
     assert saved.json()["cats"][0]["fund"]["from"] == "2026-02"
     assert client.put("/api/settings", json={**body, "health": {"ef": "x:mmf"}}).status_code == 400
+    # inflation, typed in for the Health page's income-growth check
+    with_inflation = client.put("/api/settings", json={**body, "health": {**body["health"], "inflation": 4.5}})
+    assert with_inflation.status_code == 200 and with_inflation.json()["health"]["inflation"] == 4.5
+    assert client.put("/api/settings", json={**body, "health": {"inflation": 900}}).status_code == 400
+    assert client.put("/api/settings", json=body).status_code == 200
     assert client.put("/api/settings", json={**body, "accounts": body["accounts"] * 2}).status_code == 400
     assert client.put("/api/years/2026", json={"balances": {"10": {"mmf": 250000, "loan": 40000}}}).status_code == 200
     assert client.get("/api/ledger").json()["years"]["2026"]["balances"]["10"]["mmf"] == 250000
