@@ -2,6 +2,7 @@
  *  palette and theme (it can't read CSS variables, so they're resolved here and the chart is redrawn
  *  when either changes), and sized to its card. Zoom, pan, legend toggles and "save as PNG" are Plotly's. */
 
+import { amountsHidden } from "../model/format";
 import { useEffect, useRef, useState } from "react";
 import type { Config, Data, Layout, PlotMouseEvent } from "plotly.js";
 
@@ -46,17 +47,18 @@ export function chartTheme() {
 
 /** The layout every chart starts from: transparent, recessive grid, legend on top, one tooltip per month. */
 export function baseLayout(t: ReturnType<typeof chartTheme>, height: number): Partial<Layout> {
+  const hide = amountsHidden(); // no amounts on the axis or in the tooltips
   return {
     height,
     margin: { l: 56, r: 12, t: 8, b: 32 },
     paper_bgcolor: "rgba(0,0,0,0)",
     plot_bgcolor: "rgba(0,0,0,0)",
     font: { family: t.body, size: 12.5, color: t.ink2 },
-    hovermode: "x unified",
+    hovermode: hide ? false : "x unified",
     hoverlabel: { bgcolor: t.surface, bordercolor: t.line, font: { family: t.body, size: 12.5, color: t.ink } },
     legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", font: { size: 12.5, color: t.ink2 }, itemclick: "toggle", itemdoubleclick: "toggleothers" },
     xaxis: { fixedrange: false, showgrid: false, linecolor: t.line, tickfont: { color: t.muted }, ticks: "" },
-    yaxis: { gridcolor: t.line, zerolinecolor: t.muted, zerolinewidth: 1, tickformat: "~s", tickfont: { color: t.muted, family: t.body }, separatethousands: true },
+    yaxis: { gridcolor: t.line, zerolinecolor: t.muted, zerolinewidth: 1, tickformat: "~s", tickfont: { color: t.muted, family: t.body }, separatethousands: true, showticklabels: !hide },
     bargap: 0.38,
     modebar: { bgcolor: "rgba(0,0,0,0)", color: t.muted, activecolor: t.ink, orientation: "h" },
     dragmode: "zoom",

@@ -3,14 +3,23 @@
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const upTo2 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
+/** "Hide amounts" (for sharing the screen, or someone looking over a shoulder): every amount on screen reads
+ *  as dots. Only what's shown: exports, saving and the maths always use the real figures. */
+let hidden = false;
+export const MASK = "•••••";
+export function setAmountsHidden(on: boolean) { hidden = on; }
+export function amountsHidden() { return hidden; }
+
 export function money(v: number | null | undefined): string {
   if (v == null || Number.isNaN(v)) return "–";
+  if (hidden) return MASK;
   const r = Math.round(v);
   return (r < 0 ? "−" : "") + whole.format(Math.abs(r));
 }
 
 export function compact(v: number): string {
   if (!Number.isFinite(v)) return "–";
+  if (hidden) return "•••";
   const a = Math.abs(v), s = v < 0 ? "−" : "";
   // 999,600 rounds to 1000k: show it as 1M
   if (a >= 999_500) return s + (a / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M";

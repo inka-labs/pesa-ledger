@@ -17,7 +17,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from . import __version__, autostart, brand, ledger, rates, updates
+from . import __version__, autostart, brand, ledger, lock, rates, updates
 from .core.store import home, write_text_private
 
 COOKIE = f"{brand.SLUG.replace('-', '_')}_session"
@@ -86,6 +86,8 @@ def create_app() -> FastAPI:
     token = session_token()
     app = FastAPI(title=brand.NAME, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.token = token
+    keeper = lock.Lock()
+    app.state.lock = keeper
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -96,6 +98,11 @@ def create_app() -> FastAPI:
                 return JSONResponse({"detail": f"Not signed in. Open {brand.NAME} again (or the sign-in link it printed)."}, status_code=401)
             if request.method not in ("GET", "HEAD") and not _same_origin(request):
                 return JSONResponse({"detail": "Cross-origin request refused."}, status_code=403)
+            if lock.locks(request.method, request.url.path):
+                unlock_cookie = request.cookies.get(lock.COOKIE)
+                if not keeper.is_unlocked(unlock_cookie):
+                    return JSONResponse({"detail": "The ledger is locked. Enter your PIN.", "locked": True}, status_code=423)
+                keeper.touch(unlock_cookie)
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
@@ -140,6 +147,64 @@ def create_app() -> FastAPI:
         except autostart.AutostartError as e:
             bad(e)
         return {"enabled": autostart.enabled(), "message": message}
+
+    # PIN lock --------------------------------------------------------------------------------------
+
+    def _unlocked_reply(cookie: str, body: dict) -> JSONResponse:
+        resp = JSONResponse(body)
+        resp.set_cookie(lock.COOKIE, cookie, httponly=True, samesite="strict")  # gone when the browser closes
+        return resp
+
+    def _lock_call(fn):
+        try:
+            return fn()
+        except lock.LockError as e:
+            raise HTTPException(e.status, str(e))
+
+    def _need_unlocked(request: Request) -> None:
+        if not keeper.is_unlocked(request.cookies.get(lock.COOKIE)):
+            raise HTTPException(423, "The ledger is locked. Enter your PIN.")
+
+    @app.get("/api/lock")
+    def lock_status(request: Request):
+        return keeper.status(request.cookies.get(lock.COOKIE))
+
+    @app.post("/api/lock/unlock")
+    def unlock(payload: dict):
+        cookie = _lock_call(lambda: keeper.unlock(payload.get("pin")))
+        return _unlocked_reply(cookie, {"unlocked": True})
+
+    @app.post("/api/lock/now")
+    def lock_now(request: Request):
+        keeper.lock_now(request.cookies.get(lock.COOKIE))
+        return keeper.status(None)
+
+    @app.post("/api/lock/touch")
+    def lock_touch(request: Request):
+        """The page was used (a key, a click): the idle time starts again."""
+        keeper.touch(request.cookies.get(lock.COOKIE))
+        return keeper.status(request.cookies.get(lock.COOKIE))
+
+    @app.put("/api/lock/pin")
+    def set_pin(request: Request, payload: dict):
+        if keeper.is_set():
+            _need_unlocked(request)
+        cookie = _lock_call(lambda: keeper.set(payload.get("new"), payload.get("current"), payload.get("idle_minutes")))
+        return _unlocked_reply(cookie, keeper.status(cookie))
+
+    @app.put("/api/lock/idle")
+    def set_idle(request: Request, payload: dict):
+        _need_unlocked(request)
+        _lock_call(lambda: keeper.set_idle(payload.get("minutes")))
+        return keeper.status(request.cookies.get(lock.COOKIE))
+
+    @app.post("/api/lock/remove")
+    def remove_pin(request: Request, payload: dict):
+        _need_unlocked(request)
+        _lock_call(lambda: keeper.remove(payload.get("current")))
+        resp = JSONResponse(keeper.status(None))
+        resp.delete_cookie(lock.COOKIE)
+        return resp
 
     # Updates ------------------------------------------------------------------------------------
 
@@ -212,6 +277,14 @@ def create_app() -> FastAPI:
     def make_backup():
         try:
             return {"name": ledger.backup_now()}
+        except ledger.LedgerError as e:
+            bad(e)
+
+    @app.get("/api/backups/{name}")
+    def get_backup(name: str):
+        """What's in a backup, so the page can show what restoring it would change."""
+        try:
+            return ledger.read_backup(name)
         except ledger.LedgerError as e:
             bad(e)
 

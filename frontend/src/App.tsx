@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SEARCH_KEY, UNDO_KEY } from "./ui/keys";
-import { api, type Version } from "./api";
+import { api, whenLocked, type Version } from "./api";
 import { NAME } from "./brand";
 import { ABOUT, AppContext, SECTIONS, TABS, sectionOf, type Ctx, type Tab, type View } from "./context";
-import { ChevronDown, Ellipsis, Info, PanelLeftClose, PanelLeftOpen, Moon, Plus, Search, Settings as SettingsIcon, Sun, SunMoon, Undo2, X } from "lucide-react";
+import { ChevronDown, Ellipsis, Eye, EyeOff, Info, Lock as LockIcon, PanelLeftClose, PanelLeftOpen, Moon, Plus, Search, Settings as SettingsIcon, Sun, SunMoon, Undo2, X } from "lucide-react";
 import { AddExpense } from "./ui/AddExpense";
 import { MoreView } from "./views/MoreView";
 import { TAB_ICON } from "./ui/icons";
@@ -23,6 +23,8 @@ import { GoalsView } from "./views/GoalsView";
 import { FundsView } from "./views/FundsView";
 import { AllocationView } from "./views/AllocationView";
 import { UpdateNotice } from "./ui/Updates";
+import { LockScreen, lockState, useIdleLock, useLockStatus } from "./ui/Lock";
+import { setAmountsHidden } from "./model/format";
 import { HealthView } from "./views/HealthView";
 import { NetWorthView } from "./views/NetWorthView";
 import { MonthView } from "./views/MonthView";
@@ -67,7 +69,38 @@ function useTheme() {
 }
 
 export default function App() {
-  const { load, ledger, save, change, replace, restored, undo, canUndo, retry, saveNow, problems } = useLedger();
+  const { load, ledger, save, change, replace, restored, undo, canUndo, retry, saveNow, reload, forget, pending, problems } = useLedger();
+
+  // The PIN lock: the server answers 423 once it has locked (idle, or another tab's Lock now). Whatever isn't
+  // saved yet stays in memory, off the screen, and is saved after unlocking; otherwise the figures leave the page.
+  const lockStatus = useLockStatus();
+  const [locked, setLocked] = useState(false);
+  const lockApp = useCallback(() => {
+    setLocked(true);
+    if (!pending()) forget();
+  }, [pending, forget]);
+  useEffect(() => { whenLocked(lockApp); return () => whenLocked(null); }, [lockApp]);
+  const lockNow = useCallback(async () => {
+    await saveNow();
+    await api.lockNow().catch(() => undefined);
+    lockApp();
+  }, [saveNow, lockApp]);
+  const unlocked = useCallback(() => {
+    setLocked(false);
+    if (ledger && pending()) void retry();
+    else void reload();
+  }, [ledger, pending, retry, reload]);
+  useEffect(() => { if (load.kind === "ready" || load.kind === "locked") void lockState.load(); }, [load.kind]);
+  useIdleLock(!!lockStatus?.set && !locked && load.kind === "ready", lockStatus?.idle_minutes ?? 15, () => void lockNow());
+
+  // "Hide amounts": for sharing the screen. Kept in this browser only.
+  const [hideAmounts, setHideAmounts] = useState(() => { try { return localStorage.getItem("pesa-ledger.hideAmounts") === "1"; } catch { return false; } });
+  setAmountsHidden(hideAmounts);
+  const toggleAmounts = useCallback(() => setHideAmounts((h) => {
+    try { localStorage.setItem("pesa-ledger.hideAmounts", h ? "0" : "1"); } catch { /* private window */ }
+    return !h;
+  }), []);
+  useEffect(() => { document.documentElement.classList.toggle("hide-amounts", hideAmounts); }, [hideAmounts]);
   /** A backup reads the files on disk, so anything still waiting to be saved goes first. */
   const backupNow = useCallback(async () => {
     if (!(await saveNow())) throw new Error("Your latest changes aren't saved yet, so a backup now would miss them. Try again once they're saved.");
@@ -173,18 +206,19 @@ export default function App() {
     if (!ledger) return null;
     return {
       book: new Book(ledger, currentMonth(ledger.settings)), change, replace, view, setView, go, notify, rates, ratesError, theme, setTheme,
-      undo: doUndo, canUndo, openSearch, addExpense,
+      undo: doUndo, canUndo, openSearch, addExpense, hidden: hideAmounts,
       refreshRates: () => loadRates(true),
       altRate: altRate(ledger.settings, rates),
       altRates: altRates(ledger.settings, rates),
       read: (text: string) => readMoney(text, ledger.settings.currency, rates),
     };
-  }, [ledger, change, replace, view, setView, go, notify, rates, ratesError, loadRates, theme, setTheme, doUndo, canUndo, openSearch, addExpense]);
+  }, [ledger, change, replace, view, setView, go, notify, rates, ratesError, loadRates, theme, setTheme, doUndo, canUndo, openSearch, addExpense, hideAmounts]);
 
   useEffect(() => {
     document.title = tab === "overview" || !ledger ? NAME : `${TABS.find((t) => t.id === tab)?.label} · ${NAME}`;
   }, [tab, ledger]);
 
+  if (load.kind === "locked" || locked) return <LockScreen onUnlocked={unlocked} />;
   if (load.kind === "loading") return <Skeleton />;
   if (load.kind === "signedout")
     return (
@@ -199,6 +233,8 @@ export default function App() {
   const actions: Command[] = [
     ...(canUndo ? [{ id: "a:undo", label: "Undo last change", hint: UNDO_KEY, kind: "Action" as const, run: doUndo }] : []),
     { id: "a:theme", label: "Switch theme", hint: `Now: ${theme}`, kind: "Action", run: cycle },
+    { id: "a:hide", label: hideAmounts ? "Show amounts" : "Hide amounts", hint: "For sharing your screen", kind: "Action", run: toggleAmounts },
+    ...(lockStatus?.set ? [{ id: "a:lock", label: "Lock the ledger", hint: "Asks for your PIN", kind: "Action" as const, run: () => void lockNow() }] : []),
     { id: "a:export", label: "Export CSV", hint: "Save every figure as a spreadsheet", kind: "Action", run: () => ledger && downloadCSV(buildCSV(ledger)) },
     { id: "a:backup", label: "Back up now", hint: "A copy of the whole ledger", kind: "Action",
       run: () => backupNow().then(() => notify("Backup saved.")).catch((e) => notify((e as Error).message)) },
@@ -264,6 +300,8 @@ export default function App() {
             <div className="topbar-end">
               <span className="save" data-s={save.kind} role="status">{saveLabel}</span>
               <button className="iconbtn" onClick={doUndo} disabled={!canUndo} title={`Undo the last change (${UNDO_KEY})`} aria-label="Undo"><Undo2 size={17} /></button>
+              <button className="iconbtn" onClick={toggleAmounts} aria-pressed={hideAmounts} title={hideAmounts ? "Amounts hidden. Click to show them" : "Hide amounts (for sharing your screen)"} aria-label="Hide amounts">{hideAmounts ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              {lockStatus?.set && <button className="iconbtn" onClick={() => void lockNow()} title="Lock (asks for your PIN)" aria-label="Lock the ledger"><LockIcon size={17} /></button>}
               <button className="iconbtn" onClick={cycle} title={`${themeLabel}. Click for ${nextTheme}`} aria-label={`${themeLabel}. Switch to ${nextTheme}`}><ThemeIcon size={17} /></button>
               <a className="cur-btn" href="#settings" title={`Main currency: ${ledger.settings.currency}. Change it, or add a second currency, in Settings`}>{ledger.settings.currency}</a>
               {navTop && <button className="btn primary" onClick={quickAdd}><Plus size={15} aria-hidden /> Add expense</button>}
@@ -275,6 +313,8 @@ export default function App() {
           {ledger && <span className="save" data-s={save.kind} role="status" title={saveLabel}><span className="sr-only">{saveLabel}</span></span>}
           {ledger && <button className="iconbtn" onClick={openSearch} aria-label="Search"><Search size={19} /></button>}
           {ledger && <button className="iconbtn" onClick={doUndo} disabled={!canUndo} aria-label="Undo"><Undo2 size={19} /></button>}
+          {ledger && <button className="iconbtn" onClick={toggleAmounts} aria-pressed={hideAmounts} aria-label="Hide amounts">{hideAmounts ? <EyeOff size={19} /> : <Eye size={19} />}</button>}
+          {lockStatus?.set && <button className="iconbtn" onClick={() => void lockNow()} aria-label="Lock the ledger"><LockIcon size={19} /></button>}
           <button className="iconbtn" onClick={cycle} aria-label={`${themeLabel}. Switch to ${nextTheme}`}><ThemeIcon size={19} /></button>
         </header>
 
@@ -320,7 +360,7 @@ export default function App() {
             {tab === "health" && <HealthView />}
             {tab === "networth" && <NetWorthView />}
             {tab === "categories" && <CategoriesView />}
-            {tab === "settings" && <SettingsView version={version} onRestored={restored} saveNow={saveNow} backupNow={backupNow} />}
+            {tab === "settings" && <SettingsView version={version} onRestored={restored} saveNow={saveNow} backupNow={backupNow} lockNow={() => void lockNow()} />}
             {tab === "appearance" && <AppearanceView />}
             {search && <CommandPalette onClose={closeSearch} actions={actions} />}
             {adding !== undefined && <AddExpense cid={adding || null} onClose={() => setAdding(undefined)} />}

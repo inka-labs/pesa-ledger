@@ -11,7 +11,7 @@ import { Saver, type SaveState } from "./saver";
 
 export type { SaveState };
 
-export type LoadState = { kind: "loading" } | { kind: "signedout"; message: string } | { kind: "failed"; message: string } | { kind: "ready" };
+export type LoadState = { kind: "loading" } | { kind: "signedout"; message: string } | { kind: "locked" } | { kind: "failed"; message: string } | { kind: "ready" };
 /** `signedOut`: the browser lost its sign-in while saving. The ledger stays on screen with the changes in it;
  *  signing in again in another tab and pressing Try again saves them. */
 const HISTORY = 50;
@@ -57,7 +57,7 @@ export function useLedger() {
       setLoad({ kind: "ready" });
     } catch (e) {
       const err = e as ApiError;
-      setLoad(err.status === 401 ? { kind: "signedout", message: err.message } : { kind: "failed", message: err.message });
+      setLoad(err.status === 401 ? { kind: "signedout", message: err.message } : err.status === 423 ? { kind: "locked" } : { kind: "failed", message: err.message });
     }
   }, [accept]);
 
@@ -131,5 +131,14 @@ export function useLedger() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [saves]);
 
-  return { load, ledger, save, change, replace, restored, undo, canUndo, retry: flush, saveNow: flush, reload, problems };
+  /** Locked: the figures leave the page (and Undo's history with them) once whatever's unsaved is saved. */
+  const forget = useCallback(() => {
+    latest.current = null;
+    history.current = [];
+    setCanUndo(false);
+    setLedger(null);
+    setLoad({ kind: "locked" });
+  }, []);
+
+  return { load, ledger, save, change, replace, restored, undo, canUndo, retry: flush, saveNow: flush, reload, forget, pending: () => saves.pending, problems };
 }

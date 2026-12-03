@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, type Backup, type Stored, type Version } from "../api";
+import { api, normalise, type Backup, type Stored, type Version } from "../api";
+import { money } from "../model/format";
+import { restoreChange, type RestoreChange } from "../model/restore";
 import { useApp } from "../context";
 import { buildCSV, importSummary } from "../model/csv";
 import { parseAmount } from "../model/format";
@@ -10,6 +12,7 @@ import { CurrencySelect, currencyName } from "../ui/CurrencySelect";
 import { downloadCSV } from "../ui/download";
 import { TextInput } from "../ui/bits";
 import { UpdatesPanel } from "../ui/Updates";
+import { PinPanel } from "../ui/Lock";
 import { ImportButton } from "./Welcome";
 
 
@@ -136,8 +139,57 @@ function PayPanel() {
 
 const ordinal = (d: number) => d + (d % 10 === 1 && d !== 11 ? "st" : d % 10 === 2 && d !== 12 ? "nd" : d % 10 === 3 && d !== 13 ? "rd" : "th");
 
-export function SettingsView({ version, onRestored, saveNow, backupNow }: {
-  version: Version | null; onRestored: (s: Stored) => void; saveNow: () => Promise<boolean>; backupNow: () => Promise<{ name: string }>;
+/** What restoring `name` would change, read before anything is touched. */
+function RestorePreview({ name, onRestore, onCancel }: { name: string; onRestore: () => void; onCancel: () => void }) {
+  const { book } = useApp();
+  const [change, setChange] = useState<RestoreChange | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api.backup(name)
+      .then((b) => setChange(restoreChange(book.ledger, normalise({ settings: b.settings, years: b.years }))))
+      .catch((e) => setError((e as Error).message));
+  }, [name, book.ledger]);
+  if (error) return <div className="restore-preview"><div className="notice err" role="alert">{error}</div><div className="bar"><button className="btn ghost" onClick={onCancel}>Close</button></div></div>;
+  if (!change) return <div className="restore-preview"><span className="muted small">Reading the backup…</span></div>;
+  const t = (x: { income: number; spent: number; saved: number; months: number } | null) =>
+    x ? <>{x.months} month{x.months === 1 ? "" : "s"} · spent {money(x.spent)}</> : <span className="muted">not there</span>;
+  return (
+    <div className="restore-preview" role="region" aria-label="What restoring this backup would change">
+      {change.same ? <p className="small"><b>This backup is the same as your ledger now.</b> Restoring it changes nothing.</p> : (
+        <>
+          <p className="small"><b>Restoring it would change:</b></p>
+          <table className="restore-table">
+            <thead><tr><th scope="col">Year</th><th scope="col">Now</th><th scope="col">After restoring</th><th scope="col">Figures that differ</th></tr></thead>
+            <tbody>
+              {change.years.map((y) => (
+                <tr key={y.year} data-changed={y.figures || y.notes || !y.now !== !y.then ? "" : undefined}>
+                  <th scope="row">{y.year}</th><td>{t(y.now)}</td><td>{t(y.then)}</td>
+                  <td className="num">{y.figures ? y.figures : "–"}{y.notes ? <span className="muted"> + {y.notes} note{y.notes === 1 ? "" : "s"}</span> : null}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {(change.catsOnlyNow.length > 0 || change.catsOnlyThen.length > 0 || change.goalsNow !== change.goalsThen || change.currencyNow !== change.currencyThen) && (
+            <ul className="small restore-notes">
+              {change.catsOnlyNow.length > 0 && <li>Categories you'd lose: {change.catsOnlyNow.join(", ")}</li>}
+              {change.catsOnlyThen.length > 0 && <li>Categories that come back: {change.catsOnlyThen.join(", ")}</li>}
+              {change.goalsNow !== change.goalsThen && <li>Goals: {change.goalsNow} now, {change.goalsThen} after</li>}
+              {change.currencyNow !== change.currencyThen && <li>Main currency: {change.currencyNow} now, {change.currencyThen} after</li>}
+            </ul>
+          )}
+          <p className="small muted">Your ledger as it is now is backed up first, so this restore can be undone the same way.</p>
+        </>
+      )}
+      <div className="bar">
+        {!change.same && <button className="btn danger" onClick={onRestore}>Restore this backup</button>}
+        <button className="btn ghost" onClick={onCancel}>{change.same ? "Close" : "Keep my ledger as it is"}</button>
+      </div>
+    </div>
+  );
+}
+
+export function SettingsView({ version, onRestored, saveNow, backupNow, lockNow }: {
+  version: Version | null; onRestored: (s: Stored) => void; saveNow: () => Promise<boolean>; backupNow: () => Promise<{ name: string }>; lockNow: () => void;
 }) {
   const { book, change, replace, notify } = useApp();
   const st = book.settings;
@@ -201,23 +253,29 @@ export function SettingsView({ version, onRestored, saveNow, backupNow }: {
           <div className="panel">
             <div className="panel-h"><h3>Backups</h3>
               <div className="end"><button className="btn" onClick={() => backupNow().then(() => { setMsg({ text: "Backup saved." }); loadBackups(); }).catch(fail)}>Back up now</button></div></div>
-            <p className="small muted">Before the first change each day, the whole ledger is copied to a backup. The last 60 days are kept.</p>
+            <p className="small muted">Before the first change each day, and before an update or a restore, the whole ledger is copied to a backup. The last 60 days are kept. Each one is checked: one that couldn't be restored says so.</p>
             <div className="blist">
               {backups === null ? <span className="muted small">Loading…</span>
                 : !backups.length ? <span className="muted small">No backups yet. The first one is made with tomorrow's first change, or now with Back up now.</span>
                 : backups.map((b) => (
-                  <div className="bline" key={b.name}>
-                    <span className="when">{when(b)}<br /><span className="muted small">{b.years.length ? b.years.join(", ") : "No figures"}</span></span>
-                    {confirm === b.name ? (
-                      <>
-                        <button className="btn danger" onClick={() => saveNow().then(() => api.restore(b.name)).then((s) => { onRestored(s); setConfirm(null); setMsg({ text: "Restored. What it replaced was backed up first." }); loadBackups(); }).catch(fail)}>Restore this</button>
-                        <button className="btn ghost" onClick={() => setConfirm(null)}>Cancel</button>
-                      </>
-                    ) : <button className="btn ghost" onClick={() => setConfirm(b.name)}>Restore…</button>}
+                  <div className="bline" key={b.name} data-open={confirm === b.name ? "" : undefined}>
+                    <span className="when">{when(b)}<br />
+                      <span className="muted small">{b.years.length ? b.years.join(", ") : "No figures"}</span>
+                      {b.check && !b.check.ok && <><br /><span className="small d-bad">Can't be restored: {b.check.problem}</span></>}
+                    </span>
+                    {confirm !== b.name && (b.check?.ok === false
+                      ? <span className="chip over">Damaged</span>
+                      : <button className="btn ghost" onClick={() => setConfirm(b.name)}>Restore…</button>)}
+                    {confirm === b.name && (
+                      <RestorePreview name={b.name} onCancel={() => setConfirm(null)}
+                        onRestore={() => saveNow().then(() => api.restore(b.name)).then((s) => { onRestored(s); setConfirm(null); setMsg({ text: "Restored. What it replaced was backed up first." }); loadBackups(); }).catch(fail)} />
+                    )}
                   </div>
                 ))}
             </div>
           </div>
+
+          <PinPanel onLockNow={lockNow} />
 
           <UpdatesPanel saveNow={saveNow} />
 
