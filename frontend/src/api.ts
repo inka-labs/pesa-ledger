@@ -15,6 +15,16 @@ let onLocked: (() => void) | null = null;
 export function whenLocked(fn: (() => void) | null) { onLocked = fn; }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await send(path, init);
+  return (r.status === 204 ? undefined : await r.json()) as T;
+}
+
+/** A file the server makes (the Excel workbook), as a Blob to save. */
+async function file(path: string, init?: RequestInit): Promise<Blob> {
+  return (await send(path, init)).blob();
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
   let r: Response;
   try {
     r = await fetch(path, { credentials: "same-origin", headers: { "Content-Type": "application/json" }, ...init });
@@ -31,7 +41,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     if (r.status === 423 && !path.startsWith("/api/lock")) onLocked?.();
     throw new ApiError(r.status, detail || r.statusText);
   }
-  return (r.status === 204 ? undefined : await r.json()) as T;
+  return r;
 }
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
@@ -77,6 +87,7 @@ export const api = {
   deleteYear: (y: string) => call<void>(`/api/years/${y}`, { method: "DELETE" }),
   backups: () => call<{ backups: Backup[]; folder: string }>("/api/backups"),
   backupNow: () => call<{ name: string }>("/api/backups", { method: "POST" }),
+  workbook: (spec: unknown) => file("/api/export/xlsx", json("POST", spec)),
   backup: (name: string) => call<BackupContent>(`/api/backups/${encodeURIComponent(name)}`),
   restore: (name: string) => call<Stored>(`/api/backups/${encodeURIComponent(name)}/restore`, { method: "POST" }),
   rates: (base: string, refresh = false) => call<Rates>(`/api/rates?base=${encodeURIComponent(base)}${refresh ? "&refresh=true" : ""}`),

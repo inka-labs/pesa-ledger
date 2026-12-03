@@ -1031,3 +1031,11 @@ select.ghost-select:hover { border-color: var(--line); }
 .tip-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
 .tip-gain b { font-family: var(--f-num); font-size: 16px; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .tip { grid-template-columns: 1fr; } .tip-side { flex-direction: row; align-items: baseline; justify-content: space-between; text-align: left; } }
+
+/* Settings → Download (ui/Downloads.tsx) */
+.dl-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.dl-row:first-of-type { border-top: 0; padding-top: 4px; }
+.dl-row > .bar { grid-column: 2; }
+.dl-row p { margin: 2px 0 0; text-wrap: pretty; }
+.dl-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+.bar.wrap { flex-wrap: wrap; }

@@ -15,9 +15,10 @@ import threading
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from pydantic import ValidationError
 
-from . import __version__, autostart, brand, ledger, lock, rates, updates
+from . import __version__, autostart, brand, ledger, lock, rates, updates, workbook
 from .core.store import home, write_text_private
 
 COOKIE = f"{brand.SLUG.replace('-', '_')}_session"
@@ -287,6 +288,18 @@ def create_app() -> FastAPI:
             return ledger.read_backup(name)
         except ledger.LedgerError as e:
             bad(e)
+
+    @app.post("/api/export/xlsx")
+    async def export_xlsx(request: Request):
+        """An Excel workbook of tables the page worked out (workbook.py writes them)."""
+        try:
+            spec = workbook.WorkbookSpec.model_validate(await request.json())
+            data = workbook.build(spec)
+        except (ValidationError, ValueError) as e:
+            raise HTTPException(400, f"The workbook couldn't be made: {str(e).splitlines()[0]}")
+        name = workbook.safe_filename(spec.filename)
+        return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
 
     @app.post("/api/backups/{name}/restore")
     def restore_backup(name: str):

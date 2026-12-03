@@ -12,7 +12,7 @@ import { AppearanceView } from "./views/AppearanceView";
 import { OverviewView } from "./views/OverviewView";
 import { CommandPalette, type Command } from "./ui/CommandPalette";
 import { buildCSV } from "./model/csv";
-import { downloadCSV } from "./ui/download";
+import { downloadCSV, downloadWorkbook } from "./ui/download";
 import { Book, currentMonth, thisMonth } from "./model/ledger";
 import { altRate, altRates, readMoney, type Rates } from "./model/money";
 import { useLedger } from "./store";
@@ -235,7 +235,9 @@ export default function App() {
     { id: "a:theme", label: "Switch theme", hint: `Now: ${theme}`, kind: "Action", run: cycle },
     { id: "a:hide", label: hideAmounts ? "Show amounts" : "Hide amounts", hint: "For sharing your screen", kind: "Action", run: toggleAmounts },
     ...(lockStatus?.set ? [{ id: "a:lock", label: "Lock the ledger", hint: "Asks for your PIN", kind: "Action" as const, run: () => void lockNow() }] : []),
-    { id: "a:export", label: "Export CSV", hint: "Save every figure as a spreadsheet", kind: "Action", run: () => ledger && downloadCSV(buildCSV(ledger)) },
+    { id: "a:export", label: "Export CSV", hint: "Every figure, in the shape Import reads", kind: "Action", run: () => ledger && downloadCSV(buildCSV(ledger)) },
+    ...(ctx ? [{ id: "a:xlsx", label: `Download ${ctx.book.today.y} as Excel`, hint: "A workbook with formulas", kind: "Action" as const,
+      run: () => void downloadWorkbook(ctx.book, ctx.book.today.y).catch((e) => notify((e as Error).message)) }] : []),
     { id: "a:backup", label: "Back up now", hint: "A copy of the whole ledger", kind: "Action",
       run: () => backupNow().then(() => notify("Backup saved.")).catch((e) => notify((e as Error).message)) },
     { id: "a:rates", label: "Check exchange rates", hint: "Fetch today's rates", kind: "Action", run: () => loadRates(true).then(() => notify("Exchange rates checked.")) },

@@ -4,6 +4,8 @@ import { MONTHS } from "../model/ledger";
 import type { Totals } from "../model/types";
 import { Alt, CycleNote, Delta, FoldAll, GroupToggle, Kpi, OneOffNote, OneOffToggle, YearSelect } from "../ui/bits";
 import { useFolded } from "../ui/fold";
+import { downloadWorkbook } from "../ui/download";
+import { FileSpreadsheet } from "lucide-react";
 import { ShareBar, YearChart } from "../ui/charts";
 
 export function YearView() {
@@ -38,7 +40,12 @@ export function YearView() {
       <div className="panel-h">
         <h2>{y} at a glance</h2>
         <span className="muted">{last === 12 ? "Full year" : `Jan–${MONTHS[last - 1]}, the months with figures`}</span>
-        <div className="end"><OneOffToggle /><YearSelect id="ysel" label="Year" value={y} onChange={(yearView) => setView({ yearView })} /></div>
+        <div className="end">
+          <OneOffToggle />
+          <YearSelect id="ysel" label="Year" value={y} onChange={(yearView) => setView({ yearView })} />
+          <button className="btn" onClick={() => downloadWorkbook(app.book, y).catch((e) => app.notify(`The workbook couldn't be made: ${(e as Error).message}`))}
+            title={`${y} as an Excel workbook`}><FileSpreadsheet size={14} aria-hidden /> Download</button>
+        </div>
       </div>
       <CycleNote />
       <OneOffNote t={yearT} what={String(y)} />
