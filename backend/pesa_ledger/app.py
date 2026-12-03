@@ -17,7 +17,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from . import __version__, autostart, brand, ledger, rates
+from . import __version__, autostart, brand, ledger, rates, updates
 from .core.store import home, write_text_private
 
 COOKIE = f"{brand.SLUG.replace('-', '_')}_session"
@@ -140,6 +140,33 @@ def create_app() -> FastAPI:
         except autostart.AutostartError as e:
             bad(e)
         return {"enabled": autostart.enabled(), "message": message}
+
+    # Updates ------------------------------------------------------------------------------------
+
+    @app.get("/api/updates")
+    def get_updates():
+        """This version, the newest one known and whether "Update now" would work. Never goes online itself:
+        the daily check (updates.daily) and "Check now" do."""
+        return updates.status()
+
+    @app.post("/api/updates/check")
+    def check_updates():
+        updates.check()
+        return updates.status()
+
+    @app.put("/api/updates/prefs")
+    def set_update_prefs(payload: dict):
+        updates.set_prefs(bool(payload.get("check", True)))
+        return updates.status()
+
+    @app.post("/api/updates/install", status_code=202)
+    def install_update(request: Request):
+        """Download the newer version, check it, back up, then run its installer. The app restarts by itself;
+        the page watches /api/version for the new version."""
+        try:
+            return updates.start(getattr(request.app.state, "port", None) or request.url.port or brand.PORT)
+        except updates.UpdateError as e:
+            bad(e)
 
     # Exchange rates -----------------------------------------------------------------------------
 

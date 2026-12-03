@@ -9,12 +9,13 @@ import type { OtherCurrency } from "../model/types";
 import { CurrencySelect, currencyName } from "../ui/CurrencySelect";
 import { downloadCSV } from "../ui/download";
 import { TextInput } from "../ui/bits";
+import { UpdatesPanel } from "../ui/Updates";
 import { ImportButton } from "./Welcome";
 
 
 function when(b: Backup) {
   const d = b.taken ? new Date(b.taken) : null;
-  const label = { auto: "Daily", manual: "Saved by you", before: "Before a restore" }[b.kind] ?? b.kind;
+  const label = { auto: "Daily", manual: "Saved by you", "before-restore": "Before a restore", "before-update": "Before an update", before: "Before a restore" }[b.kind] ?? b.kind;
   return `${label} · ${d ? d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : b.name}`;
 }
 
@@ -218,9 +219,11 @@ export function SettingsView({ version, onRestored, saveNow, backupNow }: {
             </div>
           </div>
 
+          <UpdatesPanel saveNow={saveNow} />
+
           <div className="panel">
             <h3>This computer</h3>
-            <p className="small muted">Your figures stay on this computer, in <code>{version?.home ?? "~/.pesa-ledger"}</code>. Nothing is sent anywhere.</p>
+            <p className="small muted">Your figures stay on this computer, in <code>{version?.home ?? "~/.pesa-ledger"}</code>. They're never sent anywhere.</p>
             <div className="bar">
               <button className="btn" onClick={() => api.reveal().catch(fail)}>Show data folder</button>
               {version?.autostart.supported && (

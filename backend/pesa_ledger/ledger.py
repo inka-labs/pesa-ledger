@@ -397,6 +397,12 @@ def backup_now() -> str:
     return made
 
 
+@_locked
+def backup_before_update() -> str:
+    """The whole ledger, kept before an update replaces the app ("" when there's nothing to keep yet)."""
+    return _snapshot(f"before-update-{datetime.now().strftime('%Y-%m-%d-%H%M%S')}.json")
+
+
 def list_backups() -> list[dict]:
     folder = _backups_dir()
     if not folder.is_dir():
@@ -404,14 +410,15 @@ def list_backups() -> list[dict]:
     out = []
     for path in sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         body = read_json(path, {})
-        out.append({"name": path.name, "kind": path.name.split("-", 1)[0], "taken": body.get("taken", ""),
+        kind = re.match(r"(auto|manual|before-restore|before-update)-", path.name)
+        out.append({"name": path.name, "kind": kind.group(1) if kind else path.name.split("-", 1)[0], "taken": body.get("taken", ""),
                     "years": sorted((body.get("years") or {}).keys()), "size": path.stat().st_size})
     return out
 
 
 @_locked
 def restore(name: str) -> dict:
-    if not re.fullmatch(r"(auto|manual|before-restore)-[0-9-]+\.json", name):
+    if not re.fullmatch(r"(auto|manual|before-restore|before-update)-[0-9-]+\.json", name):
         raise LedgerError("No such backup.")
     path = _backups_dir() / name
     body = read_json(path, None)

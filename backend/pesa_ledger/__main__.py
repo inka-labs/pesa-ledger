@@ -6,7 +6,7 @@ import webbrowser
 import uvicorn
 
 from .core.store import home
-from . import __version__, brand, launch
+from . import __version__, brand, launch, updates
 from .app import create_app
 
 
@@ -38,7 +38,13 @@ def main() -> None:
     # 127.0.0.1 only: never expose this on the network, it holds your finances.
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.port, log_level="warning"))
     app.state.server = server  # lets Settings → Quit stop it
-    server.run()
+    app.state.port = args.port  # the installer an update starts brings the ledger back on this port
+    stop = threading.Event()
+    threading.Thread(target=updates.daily, args=(stop,), name=f"{brand.SLUG}-update-check", daemon=True).start()
+    try:
+        server.run()
+    finally:
+        stop.set()
 
 
 if __name__ == "__main__":
