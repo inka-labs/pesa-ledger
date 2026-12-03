@@ -1039,3 +1039,44 @@ select.ghost-select:hover { border-color: var(--line); }
 .dl-row p { margin: 2px 0 0; text-wrap: pretty; }
 .dl-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
 .bar.wrap { flex-wrap: wrap; }
+
+/* Year in review (views/ReviewView.tsx) */
+.review { display: grid; gap: 16px; }
+.review-line { font-family: var(--f-display); font-size: 19px; line-height: 1.45; margin: 0; max-width: 72ch; text-wrap: pretty; }
+.review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.rv-card { display: grid; gap: 8px; align-content: start; }
+.rv-card h3 { margin: 0; }
+.rv-card .lbl { margin-top: 6px; }
+.rv-facts { margin: 0; display: grid; gap: 10px; }
+.rv-fact dt { font-size: 12px; color: var(--muted); }
+.rv-fact dd { margin: 2px 0 0; }
+.rv-big { margin: 0; }
+.rv-big b, .rv-big > .num { font-family: var(--f-display); font-size: 24px; font-weight: 700; }
+.rv-list { list-style: none; margin: 0; padding: 0; }
+.rv-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
+.rv-list li:first-child { border-top: 0; }
+.rv-list b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rv-goals { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rv-goals li { display: grid; gap: 4px; }
+.rv-goal-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rv-meter { height: 6px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+.rv-meter i { display: block; height: 100%; border-radius: inherit; background: var(--m-saved); }
+.rv-table { width: 100%; border-collapse: collapse; }
+.rv-table th, .rv-table td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--line-soft); font-size: 13px; }
+.rv-table thead th { border-top: 0; color: var(--muted); font-weight: 600; }
+.print-only { display: none; }
+
+/* Printing (the year in review, or any page): the page itself, without the app around it */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: #fff !important; color: #111; }
+  .shell { display: block; }
+  .side, .mtop, header, .bottombar, .more-sheet, .subtabs, .banner, .strip-note, .toast-zone, .no-print { display: none !important; }
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .main { padding: 0; max-width: none; }
+  .panel, .kpi, .hcard { box-shadow: none !important; break-inside: avoid; }
+  .review-grid { grid-template-columns: 1fr 1fr; }
+  .review-line { font-size: 15px; }
+  .print-only { display: block; }
+  a { color: inherit; text-decoration: none; }
+}

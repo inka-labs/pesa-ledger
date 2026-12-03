@@ -7,7 +7,7 @@ import { money } from "../model/format";
 import { cycleLabel, fmtYM, mk, MONTHS, MONTHS_LONG, nextYM, parseYM, prevYM } from "../model/ledger";
 import { setActual } from "../model/edit";
 import { changeBadge, GoLink, recent, StatCard, Swatch } from "../ui/bits";
-import { ArrowDownToLine, CircleAlert, Clock, Flag, Gauge, PiggyBank, Repeat, SearchX, ShoppingBag, Target, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownToLine, CircleAlert, Clock, Flag, Gauge, PiggyBank, Repeat, ScrollText, SearchX, ShoppingBag, Target, TrendingUp, Wallet } from "lucide-react";
 
 // one icon per kind of thing worth a look (the item key starts with its kind)
 const TODO_ICON: Record<string, typeof Wallet> = {
@@ -95,6 +95,10 @@ export function OverviewView() {
         <div><h2>{MONTHS_LONG[today.m - 1]} {today.y}</h2>
           <span className="muted small">{cycleLabel(book.settings, today) ?? "Your money this month"}</span></div>
         <div className="end">
+          {/* in December and January, the year just ending (or ended) is one click away */}
+          {(today.m === 12 || today.m === 1) && book.lastDataMonth(today.m === 1 ? today.y - 1 : today.y) > 0 && (
+            <button className="btn" onClick={() => go("review")}><ScrollText size={15} aria-hidden /> Your {today.m === 1 ? today.y - 1 : today.y} in review</button>
+          )}
           <button className="btn" onClick={() => go("budget", { planYear: today.y, planMonth: today.m })}><Wallet size={15} aria-hidden /> Budget</button>
         </div>
       </div>
