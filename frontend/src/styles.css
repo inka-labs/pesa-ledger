@@ -985,3 +985,38 @@ select.ghost-select:hover { border-color: var(--line); }
 
 /* "Hide amounts": amount boxes blur until focused (money() already shows dots everywhere else) */
 .hide-amounts input.amt:not(:focus) { color: transparent; text-shadow: 0 0 8px color-mix(in srgb, var(--ink) 70%, transparent); }
+
+/* Quick add (ui/AddExpense.tsx) */
+.quick { display: grid; gap: 6px; padding: 12px; margin: -4px -4px 4px; border-radius: 10px; background: var(--accent-soft); }
+.quick .lbl { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.quick .lbl svg { color: var(--accent); }
+.quick-in { font: inherit; font-size: 17px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); width: 100%; }
+.quick-in:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.quick-in.invalid { border-color: var(--bad); }
+.quick-read { display: grid; gap: 6px; min-height: 2.6em; color: var(--ink-2); }
+.quick-alts { display: flex; flex-wrap: wrap; gap: 6px; }
+.quick-alts .chip { border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 500; }
+.quick-alts .chip:hover { border-color: var(--accent); color: var(--accent); }
+.ae-or { display: flex; align-items: center; gap: 10px; margin: 2px 0; }
+.ae-or::before, .ae-or::after { content: ""; flex: 1; border-top: 1px solid var(--line-soft); }
+
+/* Plan the month (ui/PlanMonth.tsx) */
+.plan-step { display: grid; grid-template-columns: 26px 1fr; gap: 12px; padding: 4px 0 14px; border-bottom: 1px solid var(--line-soft); }
+.plan-step:last-child { border-bottom: 0; }
+.plan-step > div { display: grid; gap: 6px; min-width: 0; }
+.plan-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+.plan-step .amt { max-width: 200px; }
+.plan-buckets { display: grid; gap: 8px; margin-top: 4px; }
+.plan-bucket { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr auto; align-items: center; gap: 10px; }
+.plan-meter { height: 6px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+.plan-meter i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.plan-bucket[data-off] .plan-meter i { background: var(--warn); }
+.plan-sec { display: grid; gap: 2px; margin-top: 8px; }
+.plan-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+.plan-row { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: 10px; padding: 4px 0; }
+.plan-name { display: grid; font-size: 13.5px; min-width: 0; }
+.plan-foot { display: grid; gap: 8px; width: 100%; }
+.plan-left { font-size: 14px; padding: 8px 10px; border-radius: 8px; }
+.plan-left.good { background: color-mix(in srgb, var(--good) 12%, transparent); }
+.plan-left.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.plan-left.bad { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }

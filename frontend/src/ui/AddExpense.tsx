@@ -1,13 +1,80 @@
-/** "Add expense": an amount, a category and an optional note, added to that category's figure for the
- *  month. What was added this month is listed underneath, and any of it can be taken back out. */
+/** "Add expense": one quick line ("lunch 450 yesterday") or the fields below it (an amount, a category and an
+ *  optional note), added to that category's figure for the month. What was added this month is listed
+ *  underneath, and any of it can be taken back out. */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import { useApp } from "../context";
 import { addEntry, removeEntry } from "../model/edit";
 import { money } from "../model/format";
-import { mk, MONTHS_LONG } from "../model/ledger";
+import { mk, MONTHS, MONTHS_LONG } from "../model/ledger";
+import { guessCategory, learnedWords, monthOf, noteFrom, readQuick } from "../model/quickadd";
 import { Sheet } from "./Sheet";
-import { Trash2 } from "lucide-react";
+import { Sparkles, Trash2 } from "lucide-react";
+
+const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** The quick line: reads as it's typed, shows what Enter would add, and learns from what's been added. */
+function QuickLine({ onFallback }: { onFallback: (amount: string, note: string) => void }) {
+  const { book, change, view, read, notify } = useApp();
+  const [text, setText] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const learned = useMemo(() => learnedWords(book), [book]);
+  const parsed = useMemo(() => readQuick(text), [text]);
+  const guesses = useMemo(() => guessCategory(book, parsed.words, learned).slice(0, 4), [book, parsed.words, learned]);
+  const cat = picked && book.cats[picked] ? book.cats[picked] : guesses[0]?.cat ?? null;
+  const amount = parsed.amountText ? read(parsed.amountText) : null;
+  const value = amount && !("error" in amount) ? amount.value : null;
+  const ym = monthOf(parsed, { y: view.y, m: view.m });
+  const note = noteFrom(parsed.words, cat);
+  const when = parsed.date ? `${WEEKDAY[new Date(parsed.date.y, parsed.date.m - 1, parsed.date.d).getDay()]} ${parsed.date.d} ${MONTHS[parsed.date.m - 1]}` : `${MONTHS_LONG[ym.m - 1]}`;
+
+  const add = () => {
+    if (!text.trim()) return;
+    if (amount && "error" in amount) { setError(amount.error); return; }
+    if (value == null || value === 0) { setError("Put the amount in the line: lunch 450."); return; }
+    if (!cat) { setError(""); onFallback(parsed.amountText ?? "", parsed.words.join(" ")); setText(""); return; }
+    change((l) => void addEntry(l, ym.y, ym.m, cat.id, { amount: value, note, day: parsed.date?.d ?? (ym.y === book.today.y && ym.m === book.today.m ? new Date().getDate() : undefined) }), [`y:${ym.y}`]);
+    try { localStorage.setItem("pesa-ledger.last-cat", cat.id); } catch { /* private window */ }
+    notify(`Added ${money(value)} to ${cat.name}${ym.y !== view.y || ym.m !== view.m ? ` in ${MONTHS_LONG[ym.m - 1]}` : ""}.`, true);
+    setText(""); setPicked(null); setError("");
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") { e.preventDefault(); add(); }
+  };
+
+  return (
+    <div className="quick">
+      <label className="lbl" htmlFor="ae-quick"><Sparkles size={13} aria-hidden /> Quick add</label>
+      <input id="ae-quick" className={`quick-in${error ? " invalid" : ""}`} autoFocus value={text} autoComplete="off" spellCheck={false}
+        placeholder="lunch 450 yesterday" aria-describedby="ae-quick-read"
+        onChange={(e) => { setText(e.target.value); setPicked(null); setError(""); }} onKeyDown={onKey} />
+      <div id="ae-quick-read" className="quick-read small" aria-live="polite">
+        {error ? <span className="d-bad">{error}</span>
+          : !text.trim() ? <span className="muted">An amount, what it was for, and when if it wasn't today: <i>naivas 2,350 mon</i>, <i>rent 40k 1st</i>, <i>USD 15 netflix</i>.</span>
+          : (
+            <>
+              <span>
+                {value != null ? <b className="num">{money(value)}</b> : <span className="muted">No amount yet</span>}
+                {" → "}
+                {cat ? <b>{cat.name}</b> : <span className="muted">which category?</span>}
+                {note ? <span className="muted"> · {note}</span> : null}
+                <span className="muted"> · {when}</span>
+              </span>
+              {guesses.length > 1 || (!cat && guesses.length) ? (
+                <span className="quick-alts" role="group" aria-label="Or put it in">
+                  {guesses.filter((g) => g.cat.id !== cat?.id).slice(0, 3).map((g) => (
+                    <button key={g.cat.id} type="button" className="chip" onClick={() => setPicked(g.cat.id)}>{g.cat.name}</button>
+                  ))}
+                </span>
+              ) : null}
+              {value != null && <span className="muted">{cat ? "Enter adds it." : "Enter fills in the fields below so you can choose."}</span>}
+            </>
+          )}
+      </div>
+    </div>
+  );
+}
 
 export function AddExpense({ cid: startCid, onClose }: { cid?: string | null; onClose: () => void }) {
   const { book, change, view, read, notify } = useApp();
@@ -54,8 +121,10 @@ export function AddExpense({ cid: startCid, onClose }: { cid?: string | null; on
   return (
     <Sheet title={`Add to ${MONTHS_LONG[m - 1]} ${y}`} onClose={onClose} onSubmit={save}
       footer={<div className="bar"><button className="btn primary">Add</button><button type="button" className="btn ghost" onClick={onClose}>Close</button></div>}>
+      <QuickLine onFallback={(a, n) => { setAmount(a); setNote(n); (document.getElementById("ae-cat") as HTMLSelectElement | null)?.focus(); }} />
+      <div className="ae-or small muted" aria-hidden><span>or fill in</span></div>
       <label className="lbl" htmlFor="ae-amount">Amount</label>
-      <input id="ae-amount" className={`amt big${bad ? " invalid" : ""}`} inputMode="decimal" autoFocus value={amount}
+      <input id="ae-amount" className={`amt big${bad ? " invalid" : ""}`} inputMode="decimal" value={amount}
         placeholder="0" aria-describedby={bad ? "ae-bad" : undefined} aria-invalid={bad ? true : undefined}
         onChange={(e) => { setAmount(e.target.value); setBad(""); }} />
       {bad ? <span id="ae-bad" className="small d-bad">{bad}</span> : <span className="small muted">Another currency works too: USD 20.</span>}
