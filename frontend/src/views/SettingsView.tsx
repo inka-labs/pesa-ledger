@@ -10,6 +10,7 @@ import { rateFor } from "../model/money";
 import type { OtherCurrency } from "../model/types";
 import { CurrencySelect, currencyName } from "../ui/CurrencySelect";
 import { downloadCSV } from "../ui/download";
+import { DownloadsPanel } from "../ui/Downloads";
 import { TextInput } from "../ui/bits";
 import { UpdatesPanel } from "../ui/Updates";
 import { PinPanel } from "../ui/Lock";
@@ -216,12 +217,14 @@ export function SettingsView({ version, onRestored, saveNow, backupNow, lockNow 
           <CurrencyPanel />
           <PayPanel />
 
+          <DownloadsPanel />
+
           <div className="panel">
             <h3>Import and export</h3>
             <p className="small muted">
               CSV columns: <code>year, month, group, category, amount, note</code>. For actual figures, put a month number or name in
               the month column. For budgets, put <code>plan</code> for a yearly figure or <code>plan-3</code> for one month's budget.
-              A row with no category adds its note to that month.
+              A row with no category adds its note to that month. "Export CSV" writes everything in this shape, to import again later.
             </p>
             <div className="bar">
               <ImportButton className="btn" current={book.ledger} onDone={(r) => { replace(r.ledger); setMsg({ text: importSummary(r) }); }} onError={(text) => setMsg({ err: true, text })}>
