@@ -5,7 +5,8 @@ import { money } from "../model/format";
 import { fmtYM, isNum, mk, MONTHS, MONTHS_LONG, nextYM, prevYM } from "../model/ledger";
 import type { Category, Group } from "../model/types";
 import { AmountInput, changeBadge, Chev, StatCard, Swatch, YearSelect } from "../ui/bits";
-import { ArrowDownToLine, ChevronLeft, ChevronRight, Gauge, PiggyBank, Receipt, ShoppingBag } from "lucide-react";
+import { ArrowDownToLine, ChevronLeft, ChevronRight, Gauge, PiggyBank, Receipt, ShoppingBag, Wand2 } from "lucide-react";
+import { PlanMonth } from "../ui/PlanMonth";
 
 const MODE_KEY = "pesa-ledger.budget-mode";
 
@@ -16,6 +17,7 @@ export function BudgetView() {
   const [mode, setModeState] = useState<"month" | "year">(() => { try { return localStorage.getItem(MODE_KEY) === "year" ? "year" : "month"; } catch { return "month"; } });
   const setMode = (v: "month" | "year") => { setModeState(v); try { localStorage.setItem(MODE_KEY, v); } catch { /* private window */ } };
   const y = view.planYear, m = view.planMonth;
+  const [planning, setPlanning] = useState(false);
   const go = (ym: { y: number; m: number }) => setView({ planYear: ym.y, planMonth: ym.m });
 
   const head = (
@@ -29,6 +31,7 @@ export function BudgetView() {
         </div>
       )}
       <div className="end">
+        {mode === "month" && <button className="btn primary" onClick={() => setPlanning(true)}><Wand2 size={15} aria-hidden /> Plan the month</button>}
         {mode === "month" && <a className="btn" href="#month" onClick={() => setView({ y, m })}><Receipt size={15} aria-hidden /> Spending</a>}
         <div className="seg" role="group" aria-label="Show">
           <button aria-pressed={mode === "month"} onClick={() => setMode("month")}>Month</button>
@@ -60,6 +63,7 @@ export function BudgetView() {
   return (
     <>
       {head}
+      {planning && <PlanMonth y={y} m={m} onClose={() => setPlanning(false)} />}
       <div className="stats">
         <StatCard icon={ShoppingBag} tone="spent" label="To spend" value={pl.spent}
           badge={changeBadge(pl.spent, prevPlan.has ? prevPlan.spent : null, false)} badgeLabel={`vs ${MONTHS[prev.m - 1]}'s budget`}
@@ -96,8 +100,8 @@ export function BudgetView() {
 
       {!pl.has && (
         <div className="notice">
-          Nothing budgeted for {MONTHS_LONG[m - 1]} yet. Type an amount next to each category, or
-          {prevPlan.has ? <> <button className="btn" onClick={copyPrev}>Use {MONTHS[prev.m - 1]}'s budget</button></> : " start with the ones you know (rent, food, transport)."}
+          Nothing budgeted for {MONTHS_LONG[m - 1]} yet. <button className="btn primary" onClick={() => setPlanning(true)}><Wand2 size={15} aria-hidden /> Plan it with me</button>
+          {prevPlan.has ? <> or <button className="btn" onClick={copyPrev}>Use {MONTHS[prev.m - 1]}'s budget</button></> : " or type an amount next to each category."}
         </div>
       )}
 
