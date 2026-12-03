@@ -22,6 +22,7 @@ import { CompareView } from "./views/CompareView";
 import { GoalsView } from "./views/GoalsView";
 import { FundsView } from "./views/FundsView";
 import { AllocationView } from "./views/AllocationView";
+import { UpdateNotice } from "./ui/Updates";
 import { HealthView } from "./views/HealthView";
 import { NetWorthView } from "./views/NetWorthView";
 import { MonthView } from "./views/MonthView";
@@ -286,6 +287,7 @@ export default function App() {
             </span>
           </div>
         )}
+        {ledger && <UpdateNotice saveNow={saveNow} />}
         {problems.length > 0 && (
           <div className="banner" role="alert">
             <span><b>Part of your ledger couldn't be read.</b> {problems.join(" ")} Nothing was overwritten; restore a backup from Settings → General, or put the file back from the data folder.</span>

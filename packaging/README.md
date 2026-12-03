@@ -16,7 +16,10 @@ Applications or the Start menu. They don't need pixi, git, Node or a build step.
 
    It builds the page, then writes, in `packaging/dist/`:
    - `Pesa-Ledger-<version>-mac.zip` and `-windows.zip` (about 1.5 MB each);
-   - a `.sha256` file beside each.
+   - `SHA256SUMS.txt`, every zip's checksum, and `SHA256SUMS.txt.sig`, the publisher's signature over it.
+
+   Signing needs the release key (below). `python packaging/build_release.py --unsigned` makes a trial build
+   without it, which no installed copy will accept as an update.
 
    It also refreshes `THIRD_PARTY_NOTICES.md`. Commit that if it changed.
 4. Optionally, write the release notes in `docs/releases/v<version>.md`. Without them, GitHub writes notes from
@@ -26,10 +29,9 @@ Applications or the Start menu. They don't need pixi, git, Node or a build step.
        git tag v<version> && git push origin v<version>
 
    The **Release** workflow (`.github/workflows/release.yml`) checks the tag matches the version, runs the tests,
-   builds the zips and publishes them as a GitHub release, with the `.sha256` files beside them. Steps 2–3 are
-   then only for checking locally.
-6. The repository is private, so only people with access can see the release. Send the zips (and `.sha256` files)
-   to anyone else directly.
+   builds and signs the zips (with the `RELEASE_SIGNING_KEY` secret) and publishes them as a GitHub release,
+   with `SHA256SUMS.txt` and its signature. Steps 2–3 are then only for checking locally.
+6. Installed copies find the release within a day (Settings → General → Updates → Check now finds it at once).
 
 Each zip contains:
 
@@ -63,18 +65,51 @@ The launcher runs `python -m pesa_ledger.launch` from the ledger's environment. 
 starts it in the background, logging to `ledger.log`. Then it opens the browser at the sign-in link.
 
 `PESA_LEDGER_UNATTENDED=1` runs the installer with no prompts and restarts the ledger in the background instead of
-opening it. CI uses it, and a future in-app *Update now* could too.
+opening it. CI and the in-app *Update now* use it. `PESA_LEDGER_UPDATE_PROGRESS` names a file the installer writes
+each step to, so the ledger that comes back can say where a failed update stopped. Each install's output is kept in
+the ledger's folder under `logs/` (the last ten).
+
+An update only reinstalls Python and the packages when `pixi.lock` or the pixi version changed; otherwise it takes
+seconds. On a Mac the ledger is started again *before* the launcher in Applications is touched, and the launcher is
+rewritten only when it changed, with 30 seconds to do it. (Vina Tsama's 2.1.4 update stayed down because macOS's
+malware check held that write for ever.)
 
 ## Updating: how people get a new version
 
-They run the newer zip's installer over the old one. Their figures live in `.pesa-ledger`, outside the app, so
-nothing is lost. The app has no update check, because the repository is private and its releases can't be reached
-without signing in to GitHub.
+From 0.2 on, the app does it (`backend/pesa_ledger/updates.py`, the same design as Vina Tsama's):
 
-If releases are ever published publicly (a public repository, or a public releases-only repository), the app could
-check weekly. It would ask GitHub's releases API for the latest tag, which sends nothing about the user. It could
-then offer **Update now**: download the zip, check its SHA-256, and run the installer with
-`PESA_LEDGER_UNATTENDED=1`. Ecoscope Studio's `manage/selfupdate.py` does exactly this, and can be ported.
+1. Once a day an installed copy asks GitHub's releases API for the latest release of `inka-labs/pesa-ledger`
+   (one plain GET; nothing about the user is sent). Settings → General → Updates can switch that off.
+2. A newer version shows a note at the top of every page. **Update now** saves anything unsaved, then the server
+   downloads this computer's zip, checks `SHA256SUMS.txt.sig` against the public key in `signing.py`, checks the
+   zip against `SHA256SUMS.txt`, checks the app inside really is that version, backs the ledger up
+   (`backups/before-update-*.json`), and starts the installer unattended. The page shows the stages and reloads
+   when the new version answers.
+3. Only a copy an installer made updates itself; one run from a source folder only reports what's available.
+
+0.1.0 has no updater, so people on it install 0.2 by hand once, the same way as before. Their figures live in
+`.pesa-ledger`, outside the app, so nothing is lost.
+
+**If the repository ever moves**, add its new name to `updates._ours` in a release *before* moving it, or the copies
+already out there refuse the new download addresses (Vina Tsama's 2.2 copies had to update by hand for this).
+
+### The release signing key
+
+An Ed25519 key. The public half is in `backend/pesa_ledger/signing.py`; the private half is kept
+
+- on the publisher's computer at `~/.config/pesa-ledger-release/signing-key.pem` (or wherever
+  `PESA_LEDGER_SIGNING_KEY` points), for local builds, and
+- as the repository secret `RELEASE_SIGNING_KEY` (the PEM file's text), for the **Release** workflow.
+
+Back it up somewhere safe (a password manager). If it's lost, make a new pair
+(`openssl genpkey -algorithm ed25519 -out key.pem`, then `openssl pkey -in key.pem -pubout` into `signing.py`);
+copies already installed then refuse updates until one is installed by hand. If it's stolen, do the same at once.
+
+### Trying an update before publishing it
+
+Serve a signed build and a `latest.json` (GitHub's release answer: `tag_name`, `assets` with `name` and
+`browser_download_url`) from `http://127.0.0.1:<port>/`, and start an installed test copy with
+`PESA_LEDGER_RELEASES_API=http://127.0.0.1:<port>/latest.json`. Only addresses on this computer are allowed then.
 
 ## Testing a build without touching your own ledger
 

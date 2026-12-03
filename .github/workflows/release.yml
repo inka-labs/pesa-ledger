@@ -1,5 +1,5 @@
 # Push a tag like v0.2.0 and this builds the Mac and Windows zips and publishes them as a GitHub release,
-# with a .sha256 beside each. The tag must match the version in backend/pyproject.toml.
+# with SHA256SUMS.txt and the publisher's signature over it. The tag must match the version in backend/pyproject.toml.
 name: Release
 
 on:
@@ -28,13 +28,23 @@ jobs:
           test "${GITHUB_REF_NAME}" = "v${version}" && test "${version}" = "${init}"
       - name: Tests
         run: pixi run test
-      - name: Build the zips
-        run: pixi run release
+      - name: Build and sign the zips
+        # The release signing key (backend/pesa_ledger/signing.py) is the repository secret
+        # RELEASE_SIGNING_KEY. It's written to a file only for this step, and the build checks the signature
+        # it makes against the public key the app ships.
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          test -n "$RELEASE_SIGNING_KEY" || { echo "::error::The RELEASE_SIGNING_KEY secret is missing: installed copies only accept signed updates."; exit 1; }
+          key="$RUNNER_TEMP/signing-key.pem"
+          (umask 077 && printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key")
+          PESA_LEDGER_SIGNING_KEY="$key" pixi run release
+          rm -f "$key"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes="docs/releases/${GITHUB_REF_NAME}.md"
           if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
-          gh release create "${GITHUB_REF_NAME}" packaging/dist/*.zip packaging/dist/*.sha256 \
+          gh release create "${GITHUB_REF_NAME}" packaging/dist/*.zip packaging/dist/SHA256SUMS.txt packaging/dist/SHA256SUMS.txt.sig \
             --title "Pesa Ledger ${GITHUB_REF_NAME#v}" "$@"

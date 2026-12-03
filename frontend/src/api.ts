@@ -36,6 +36,30 @@ export type Version = { version: string; name: string; platform: string; home: s
 export type Stored = { settings: Settings | null; years: Record<string, Partial<YearDoc>>; problems?: string[] };
 export type Backup = { name: string; kind: string; taken: string; years: string[]; size: number };
 
+export type UpdateJob = {
+  state: "idle" | "downloading" | "installing" | "failed";
+  stage: "download" | "verify" | "backup" | "install" | "restart" | null;
+  stage_percent: number | null;
+  percent: number;
+  version: string | null;
+  error: string | null;
+};
+/** backend/pesa_ledger/updates.py status() */
+export type UpdateStatus = {
+  current: string;
+  /** false for a copy run from its source folder: it reports updates but doesn't install them */
+  installed: boolean;
+  /** the daily check is on */
+  check: boolean;
+  checked_at: string | null;
+  error: string | null;
+  latest: { version: string; notes: string; published_at: string | null; page: string | null } | null;
+  available: boolean;
+  can_install: boolean;
+  job: UpdateJob;
+  failed_attempt: { version: string; from: string; at: string; step?: string | null } | null;
+};
+
 export const api = {
   version: () => call<Version>("/api/version"),
   ledger: () => call<Stored>("/api/ledger"),
@@ -48,6 +72,10 @@ export const api = {
   rates: (base: string, refresh = false) => call<Rates>(`/api/rates?base=${encodeURIComponent(base)}${refresh ? "&refresh=true" : ""}`),
   reveal: () => call<void>("/api/reveal", { method: "POST" }),
   quit: () => call<void>("/api/quit", { method: "POST" }),
+  updates: () => call<UpdateStatus>("/api/updates"),
+  checkUpdates: () => call<UpdateStatus>("/api/updates/check", { method: "POST" }),
+  setUpdatePrefs: (check: boolean) => call<UpdateStatus>("/api/updates/prefs", json("PUT", { check })),
+  installUpdate: () => call<UpdateJob>("/api/updates/install", { method: "POST" }),
   setAutostart: (enabled: boolean) => call<{ enabled: boolean; message: string }>("/api/autostart", json("PUT", { enabled })),
 };
 
