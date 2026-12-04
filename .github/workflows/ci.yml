@@ -81,7 +81,8 @@ jobs:
           cache: true
           locked: true
       - name: Build the release zips
-        run: pixi run release
+        # Unsigned: the signing key stays with the release workflow, and installing doesn't need a signature
+        run: pixi run release --unsigned
       - name: Install from the Mac zip and check it answers
         if: runner.os == 'macOS'
         shell: bash
