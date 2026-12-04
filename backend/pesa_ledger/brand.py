@@ -1,7 +1,6 @@
 """The product's name and where it lives, in one place. frontend/src/brand.ts mirrors it.
 
-Its own folder and port keep it apart from Ecoscope Studio (8765), Docling Studio (8766) and
-DocuFlow (8767) on the same computer.
+Its own folder and port (8768) keep it apart from other local apps on the same computer.
 """
 
 NAME = "Pesa Ledger"
