@@ -10,8 +10,8 @@
 backups. **Sharing it:** [packaging/](packaging/README.md) builds the installers. **Security:** [SECURITY.md](SECURITY.md).
 
 A private household ledger that runs on your own computer. Budget the months ahead, record what came in and went
-out, and compare month on month and year on year. It's built the same way as Ecoscope Studio and Docling Studio:
-a small local server and a web page, with your figures kept in a folder in your home directory.
+out, and compare month on month and year on year. It's a small local server and a web page, with your figures kept
+in a folder in your home directory.
 
 Three pages cover the everyday, and everything else is one click away:
 
@@ -160,10 +160,10 @@ Everything stays on this computer, in `~/.pesa-ledger` (set `PESA_LEDGER_HOME` t
     lock.json              the PIN lock, when one is set (a scrypt hash, never the PIN)
     updates/               the last update check, its preference, and update logs
 
-The folder and files are readable only by you. The server listens on 127.0.0.1 only (port 8768, next to Ecoscope
-Studio's 8765 and Docling Studio's 8766). Every request needs a session cookie set from the sign-in link, and
-requests from other websites (including other servers on this computer) are refused. A file that can't be
-read is never overwritten: it's set aside as `<name>.damaged-<time>` and the page says so.
+The folder and files are readable only by you. The server listens on 127.0.0.1 only (port 8768). Every request needs
+a session cookie set from the sign-in link, and requests from other websites (including other servers on this
+computer) are refused. A file that can't be read is never overwritten: it's set aside as `<name>.damaged-<time>`
+and the page says so.
 
 The repository never holds anyone's figures. `*.csv` is git-ignored so exports and imports can't be committed by
 mistake.
