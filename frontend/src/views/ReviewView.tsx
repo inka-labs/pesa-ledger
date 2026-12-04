@@ -55,8 +55,8 @@ export function ReviewView() {
       <div className="kpis">
         {(["income", "saved", "spent", "left"] as const).map((k, i) => (
           <Kpi key={k} label={{ income: "Came in", saved: "Set aside", spent: "Spent", left: "Left over" }[k]} value={r.totals[k].now} lead={i === 3}>
-            {r.hasLastYear && <Delta cur={r.totals[k].now} prev={r.totals[k].then} upGood={k !== "spent"} label={vs} />}
-            {r.hasLastYear && <span className="muted">{vs}: {money(r.totals[k].then)}</span>}
+            {r.hasLastYear && <Delta cur={r.totals[k].now} prev={r.totals[k].then} upGood={k !== "spent"} label={String(prev)} />}
+            {r.hasLastYear && <span className="muted">{money(r.totals[k].then)} in {prev}</span>}
           </Kpi>
         ))}
       </div>

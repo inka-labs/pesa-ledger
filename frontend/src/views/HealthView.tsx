@@ -1,7 +1,7 @@
 /** Health: is the money going where it should? Each check grades the last 12 months (one-offs left out)
  *  against a common rule of thumb, says why, and links to where to act. The panel at the bottom says
- *  which account is the emergency fund, which groups are essential costs, which category is rent, and this year's inflation. "Where to look first"
- *  (model/tips.ts) lists the changes that would free the most each month. */
+ *  which account is the emergency fund, which groups are essential costs, which category is rent, and this
+ *  year's inflation. "Where to look first" (model/tips.ts) lists the changes that would free the most each month. */
 
 import { useApp, type Tab, type View } from "../context";
 import { healthChecks, healthStats, rentCategory, type Check, type CheckId, type Tone } from "../model/health";
