@@ -1,6 +1,7 @@
 """Protecting the ledger: the PIN lock, and backups that are checked and can be looked at before a restore."""
 
 import json
+import os
 
 import pytest
 
@@ -38,7 +39,8 @@ def test_the_pin_is_kept_only_as_a_hash_readable_by_this_account(client, ledger_
     set_pin(client, "13579")
     kept = (ledger_home / "lock.json").read_text()
     assert "13579" not in kept and json.loads(kept)["hash"]
-    assert (ledger_home / "lock.json").stat().st_mode & 0o077 == 0
+    if os.name != "nt":  # Windows has no owner-only mode bits; the profile folder's permissions guard it
+        assert (ledger_home / "lock.json").stat().st_mode & 0o077 == 0
 
 
 def test_pins_are_4_to_8_digits(client):
