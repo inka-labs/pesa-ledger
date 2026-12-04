@@ -45,12 +45,16 @@
 /* ---- Base ------------------------------------------------------------------------------------------------ */
 * { box-sizing: border-box; }
 html, body { margin: 0; overflow-x: clip; }
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+/* the parts the browser draws carry the palette too */
+::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+input, textarea { caret-color: var(--accent); }
 /* --glow: a soft wash of the palette's first colours at the top of the page (set by the palette; none when plain) */
 body { background: var(--glow, none) no-repeat, var(--bg); background-attachment: fixed; color: var(--ink); font: 14px/1.5 var(--f-body); min-height: 100vh; }
 h1, h2, h3 { font-family: var(--f-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
 h2 { font-size: 22px; font-weight: 700; }
 h3 { font-size: 16px; font-weight: 700; }
-p { margin: 0; }
+p { margin: 0; text-wrap: pretty; }
 a { color: var(--accent); text-underline-offset: 2px; }
 /* figures read in the body font with aligned digits; only boxes you type amounts into stay monospaced */
 .num { font-family: var(--f-body); font-variant-numeric: tabular-nums; }
@@ -185,7 +189,10 @@ kbd { font-family: var(--f-num); font-size: 11px; border: 1px solid var(--line);
 /* ---- Controls -------------------------------------------------------------------------------------------- */
 button, select, input, textarea { font: inherit; color: inherit; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
-.btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 7px 13px; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 7px 13px; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  transition-property: background-color, border-color, color, transform; transition-duration: var(--dur-1); transition-timing-function: var(--ease-out); }
+/* a press you can feel, small enough not to distract */
+.btn:active:not(:disabled), .iconbtn:active:not(:disabled) { transform: scale(0.97); }
 .btn:hover:not(:disabled) { border-color: var(--muted); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
@@ -202,7 +209,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .go:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .go svg { flex: none; transition: transform var(--dur-1) var(--ease-out); }
 .go:hover svg { transform: translateX(2px); }
-.iconbtn { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 4px 6px; border-radius: 6px; font-size: 13px; line-height: 1; }
+/* at least 34px to hit, with the icon centred in it */
+.iconbtn { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 4px 6px; border-radius: 8px; font-size: 13px; line-height: 1;
+  display: inline-grid; place-items: center; min-width: 34px; min-height: 34px;
+  transition-property: background-color, color, transform; transition-duration: var(--dur-1); transition-timing-function: var(--ease-out); }
 .iconbtn:hover:not(:disabled) { background: var(--sunk); color: var(--ink); }
 .iconbtn:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -351,7 +361,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; }
 /* Older figure tiles (Year, Compare, Net worth) */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .kpi { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r); padding: 14px 16px; display: grid; gap: 4px; align-content: start; box-shadow: var(--shadow); min-width: 0; }
-.kpi .v { font-family: var(--f-display); font-size: 26px; font-weight: 700; line-height: 1.15; }
+.kpi .v { font-family: var(--f-display); font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .kpi .v .cc { font-family: var(--f-body); font-size: 12px; font-weight: 500; color: var(--muted); margin-right: 4px; }
 .kpi .sub { font-size: 12px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px 10px; }
 /* the headline tile: a soft tint and a coloured figure, not a solid block */
@@ -663,7 +673,7 @@ table.bg tr.gh td, table.bg tr.sum td { padding: 6px 8px; }
 .hcard-h { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .hcard-h h3 { margin: 0; }
 .hcard p { margin: 0; font-size: 13px; line-height: 1.5; }
-.hval { font-family: var(--f-display); font-size: 26px; font-weight: 700; }
+.hval { font-family: var(--f-display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ---- Net worth ------------------------------------------------------------------------------------------- */
 .nw-table { display: grid; }
@@ -932,6 +942,7 @@ select.ghost-select:hover { border-color: var(--line); }
   .sheet, .sheet-back, .more-sheet, .srow.flash { animation: none; }
   .sk { animation: none; }
   .chev, .side-chev, .go svg, .hsetup > summary::before, .notes > summary::before { transition: none; }
+  .btn:active:not(:disabled), .iconbtn:active:not(:disabled) { transform: none; }
 }
 
 /* Updates (ui/Updates.tsx): the note at the top, and the screen that holds while one installs */
@@ -1007,7 +1018,8 @@ select.ghost-select:hover { border-color: var(--line); }
 .plan-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
 .plan-step .amt { max-width: 200px; }
 .plan-buckets { display: grid; gap: 8px; margin-top: 4px; }
-.plan-bucket { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr auto; align-items: center; gap: 10px; }
+.plan-bucket { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.plan-bucket > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plan-meter { height: 6px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
 .plan-meter i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 .plan-bucket[data-off] .plan-meter i { background: var(--warn); }
@@ -1029,7 +1041,7 @@ select.ghost-select:hover { border-color: var(--line); }
 .tip:first-child { border-top: 0; }
 .tip-body p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); text-wrap: pretty; max-width: 72ch; }
 .tip-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
-.tip-gain b { font-family: var(--f-num); font-size: 16px; font-variant-numeric: tabular-nums; }
+.tip-gain b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .tip { grid-template-columns: 1fr; } .tip-side { flex-direction: row; align-items: baseline; justify-content: space-between; text-align: left; } }
 
 /* Settings → Download (ui/Downloads.tsx) */
@@ -1051,7 +1063,7 @@ select.ghost-select:hover { border-color: var(--line); }
 .rv-fact dt { font-size: 12px; color: var(--muted); }
 .rv-fact dd { margin: 2px 0 0; }
 .rv-big { margin: 0; }
-.rv-big b, .rv-big > .num { font-family: var(--f-display); font-size: 24px; font-weight: 700; }
+.rv-big b, .rv-big > .num { font-family: var(--f-display); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rv-list { list-style: none; margin: 0; padding: 0; }
 .rv-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
 .rv-list li:first-child { border-top: 0; }
