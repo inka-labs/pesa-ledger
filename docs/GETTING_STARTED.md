@@ -48,11 +48,25 @@ When it first opens, choose how to start:
 
 Then work through the three pages in the menu:
 
-1. **Budget.** For each category, type what you plan to spend or save in a usual month. Tick **Only Nov** for an
-   amount that's just for this month, such as school fees or an insurance bill.
-2. **Add expense** (top of the menu, or the round **+** on a phone). Type the amount, pick the category, add a note
-   if you like. Each expense is added to that category's total for the month. If you'd rather type the month's
-   total straight in, do that on the **Spending** page.
+1. **Budget.** Press **Plan the month** and it walks you through it: what's coming in, a rule to split it by
+   (50/30/20 or another), and a suggested amount for every category, taken from your budget, your "every month"
+   amounts or a usual month. Change any of them until the bar says *Every shilling has a job*, then **Use this plan**.
+   You can also type amounts straight in. Tick **Only Nov** for an amount that's just for this month, such as school
+   fees or an insurance bill.
+2. **Add expense** (top of the menu, or the round **+** on a phone). The quickest way is the **Quick add** line at
+   the top: type it the way you'd say it and press Enter.
+
+   | You type | It adds |
+   |---|---|
+   | `naivas 2,350` | 2,350 to Food & groceries, today |
+   | `lunch 450 yesterday` (or `jana`) | 450 to Food & groceries, yesterday |
+   | `matatu 150 mon` | 150 to Transport, last Monday |
+   | `rent 40k 1st` | 40,000 to Rent, on the 1st |
+   | `USD 15 netflix` | 15 dollars at today's rate, to Subscriptions |
+
+   It shows what it read before you press Enter, with other likely categories to pick from, and it learns from the
+   expenses you add. Or fill in the amount, category and note below it. If you'd rather type the month's total
+   straight in, do that on the **Spending** page.
 3. **Home** shows how the month is going:
    - what's left to spend, and where you're heading by month end;
    - last month in review;
@@ -70,6 +84,21 @@ also has the look: light or dark, the colours, and whether the menu sits at the 
 - **Other currencies:** type `USD 20` or `$20` in any amount box and it's converted at today's rate.
 - **Undo:** ⌘Z (Ctrl Z on Windows), or the Undo button at the top. The last 50 changes can be undone.
 - **Search:** ⌘K (Ctrl K) finds any page, month, category or action.
+- **Health** (under More) checks your money against common rules of thumb: how much you save, how long your
+  emergency fund would last, debt repayments against income, net worth over the year, income against inflation.
+  **Where to look first** at the top lists the changes that would free the most money each month.
+- **Year in review** (under More, and on Home in December and January) puts the year beside the one before:
+  totals, what changed most, the budget, net worth, goals and every health check. **Print or save as PDF** keeps a
+  copy.
+
+### Keeping it private
+
+- **Hide amounts:** the eye at the top turns every amount into dots, for when you share your screen or someone is
+  looking over your shoulder. Click it again to show them.
+- **PIN lock:** if others use this computer, set a PIN in **Settings → General → PIN lock**. Pesa Ledger then asks for
+  it when it opens and locks itself after a while unused (you choose how long). The lock button at the top locks it at
+  once. Forgot the PIN? Quit Pesa Ledger, delete `lock.json` from the `.pesa-ledger` folder, and open it again; your
+  figures stay as they are.
 
 ## 3. Your figures and backups
 
@@ -80,19 +109,37 @@ Everything is in a folder in your home folder, readable only by you:
 | Mac | `~/.pesa-ledger` (your home folder, then the hidden `.pesa-ledger` folder) |
 | Windows | `C:\Users\<you>\.pesa-ledger` |
 
-Before the first change of each day, the whole ledger is copied to `backups/` inside that folder, and the last 60
-days are kept. **Settings → General** lists them, and can restore one or make a backup now. To move to a new
-computer, install Pesa Ledger there, then copy the `.pesa-ledger` folder across.
+Before the first change of each day, and before every update, the whole ledger is copied to `backups/` inside that
+folder; the last 60 days are kept. **Settings → General** lists them, and can restore one or make a backup now.
+**Restore…** first shows what it would change (each year's figures, categories and goals) before you confirm. To
+move to a new computer, install Pesa Ledger there, then copy the `.pesa-ledger` folder across.
 
-**Export CSV** (in Settings) saves every figure as a spreadsheet. **Import CSV** brings one in.
+**Download** (in Settings) saves your figures for a spreadsheet:
+
+- **Excel workbook:** one year, with a summary against the year before, month by month, every category, budget
+  against actual, net worth, your expenses and the health checks. The totals are formulas. The Year page and Year in
+  review have the same download.
+- **Tidy CSVs:** every year, one row per figure (figures and budgets, month totals, expenses, balances), for a pivot
+  table, Google Sheets or pandas.
+
+**Export CSV** writes everything in the shape **Import CSV** reads, to bring it back in later.
 
 ## 4. Updating
 
-When there's a new version, you'll be sent a newer zip. Unzip it and run its **Install Pesa Ledger** the same way.
-It replaces the app and keeps your figures, which live in `.pesa-ledger`, separate from the app. If Pesa Ledger is
-open, the installer closes it first and nothing is lost, because every change is saved as you make it.
+From version 0.2.0, Pesa Ledger checks once a day for a new version. When there is one, a note at the top of the page
+says it's ready (**What's new** shows what changed); press **Update now**. It downloads the new version, checks that
+it really comes from the project (a signature and a checksum), backs up your ledger, installs it and opens it again,
+in a minute or two. Your figures live in `.pesa-ledger`, apart from the app, and stay as they are. The **×** on the
+note hides it until the next version.
 
-Pesa Ledger doesn't check for updates by itself, and doesn't contact anything online except for exchange rates.
+**Settings → General → Updates** shows the version you have, checks now, and turns the daily check off. The check
+asks GitHub for the latest release and sends nothing about you or your figures.
+
+**Updating from 0.1.0:** 0.1.0 can't update itself, so do it by hand once. Download the zip for your computer from
+the [latest release](https://github.com/inka-labs/pesa-ledger/releases/latest), unzip it and run its **Install Pesa
+Ledger** the same way as the first time. It replaces the app and keeps your figures. If Pesa Ledger is open, the
+installer closes it first and nothing is lost, because every change is saved as you make it. After that, updates come
+through the app.
 
 ## 5. Uninstalling
 

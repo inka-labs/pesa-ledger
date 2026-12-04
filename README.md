@@ -27,19 +27,29 @@ Three pages cover the everyday, and everything else is one click away:
   pace counts what you add one at a time as continuing at its daily rate, a total you typed in as done, and
   anything not recorded yet as reaching its budget (or its usual amount). With a pay cycle the pace runs from payday
   to the day before the next one (October's pay on the 31st covers 31 Oct – 29 Nov).
-- **Budget:** one month at a time, one amount per category. An amount is the usual one for every month unless
+- **Budget:** **Plan the month** walks through it: what's coming in (what's recorded, or your recent average), a
+  rule to split it by, and a proposed amount for every category (its budget, its "every month" amount or its usual
+  month), with what's still unassigned shown until every shilling has a job; **Give it the rest** puts what's left in
+  one category. Or set amounts by hand: one month at a time, one amount per category. An amount is the usual one for every month unless
   you tick **Only <month>** (school fees in January, insurance in November), and changing either never moves
   the other months. A month with nothing budgeted offers last month's. **Whole year** shows the 12-month grid, a
   yearly figure to spread evenly, and the next 12 months' forecast.
 - **Spending:** the month, one row per category: what's been spent with one bar against its budget, and the
   figure. **Add expense** (the sidebar, the + on each row, or the round + on a phone) adds an amount to a
-  category's total and keeps a list of what was added, so any of it can be taken back out. You can also type a
+  category's total and keeps a list of what was added, so any of it can be taken back out. Its **Quick add** line
+  reads an expense the way you'd say it (`naivas 2,350 yesterday`, `rent 40k 1st`, `USD 15 netflix`, `lunch 450 jana`):
+  the amount, the day and the category, guessed from category names, from what the same words meant before, and from
+  everyday Kenyan names (Naivas, KPLC, matatu, Fuliza...). You can also type a
   month's total straight in. The … menu copies last month's amounts or fills empty rows from the budget.
-- **More:** Year, Compare, Health, Net worth, Goals, Sinking funds and Allocation, each with what it's for:
+- **More:** Year, Compare, Year in review, Health, Net worth, Goals, Sinking funds and Allocation, each with what it's for:
   - **Year:** where each month's money went (with budget ticks and one-offs hatched), where the year's income
     went as shares, and a full month-by-month table against budget.
   - **Compare:** any two years over the same months, by total, group or single category, month by month or as
     a running total, with the gap each month and the categories that changed most.
+  - **Year in review:** a year against the same months of the year before, in one place: the year in a sentence,
+    the totals, saving, the categories that changed most, the budget month by month, net worth, goals, the expenses
+    added and the places named most, one-offs, every health check a year apart, and what to change next year. It
+    prints (or saves as PDF) on A4 without the app around it. Home offers it in December and January.
   - **Goals:** a target and deadline linked to savings or sinking-fund categories, with progress and what's
     needed per month.
 
@@ -47,8 +57,9 @@ The Year and Compare charts are [Plotly](https://plotly.com/javascript/) (the ba
 pages): drag to zoom, double-click to reset, click a legend item to hide it, and the camera icon saves a PNG.
 
 **Settings** (bottom of the sidebar): how the ledger is set up
-- **General:** a second currency at the live exchange rate (or one you set), CSV import and export, backups and
-  restore, and start at login.
+- **General:** a second currency at the live exchange rate (or one you set), downloads (an Excel workbook of a year,
+  tidy CSVs), CSV import and export, backups and restore (with a preview of what a restore would change), the PIN
+  lock, updates, and start at login.
 - **Categories:** your own group types, groups and categories. Every group has a type, and each type says how its
   figures count: *money in*, *set aside* (saved or invested), *money out*, or *not counted* (tracked only, like
   transfers between your own accounts). Add as many types as you like (Business, Investments, Debt repayment...).
@@ -75,10 +86,16 @@ the forecast expects income at your recent average (the last three months with i
 - **Net worth** (More): accounts you own and owe, with a balance recorded at the end of each month (it carries
   forward until the next). Link an account to the categories you pay into it and the app splits its change into what
   you put in and what it earned, like MMF interest.
-- **Health** (More): the last 12 months against common rules of thumb (savings ≥ 20% of income, rent ≤ 30%, an
-  emergency fund of 6+ months of essential costs, essentials well within a weak month, spending growing no faster than
-  income, no months in the red, sinking funds on pace), one-offs left out. Choose the emergency fund, the essential
-  groups and the rent category at the bottom of the page.
+- **Health** (More): the last 12 months against common rules of thumb, one-offs left out: savings ≥ 20% of income,
+  rent ≤ 30%, an emergency fund of 6+ months of essential costs (more when income varies), essentials well within a
+  weak month, spending growing no faster than income, no months in the red, sinking funds on pace, debt repayments
+  under 20% of income (lenders stop at about 36%; loans are found by account or by name, Fuliza and M-Shwari
+  included), net worth growing, income keeping ahead of inflation, how much rides on one source of income, and how
+  many years of spending your net worth covers, with how long to 25 years of it (the 4% rule) at your rate of saving.
+  **Where to look first** lists what would free money each month: budgets never used up, everyday spending that has
+  crept up, money left without a job, interest paid on debts, an emergency fund well past its target, and budgets
+  that are always passed. Choose the emergency fund, the essential groups, the rent category and this year's
+  inflation (typed in, from the KNBS) at the bottom of the page.
 
 ### Allocation
 
@@ -98,6 +115,21 @@ as one-off. It stays in the month's totals, but "left to spend" measures everyda
 "plus 150,000 one-off" beside it), the Year and Compare pages get a **Leave out one-offs** switch to compare usual
 months, and one-off income never counts towards the forecast's expected income. (Earlier versions could mark part
 of any category's figure as one-off; those marks are kept in the files but no longer count.)
+
+### Privacy at the computer
+
+- **Hide amounts:** the eye in the header turns every amount on screen into dots, charts included, for sharing your
+  screen. Exports and saving still use the real figures.
+- **PIN lock** (Settings → General): asks for a 4–8 digit PIN when the ledger opens, locks after 5–60 minutes unused
+  and from the lock button, and is enforced by the server for every request. Forgot it? Quit, delete
+  `~/.pesa-ledger/lock.json` (or run `pixi run python -m pesa_ledger.lock reset`) and open it again.
+
+### Updates
+
+An installed copy checks GitHub once a day for a new release and offers **Update now**: it downloads the zip, checks
+its Ed25519 signature and SHA-256 checksum, backs up the ledger, installs it unattended and reopens the page.
+Settings → General → Updates checks now or turns the daily check off. A copy run from the code never checks. How
+releases are built and signed: [packaging/README.md](packaging/README.md).
 
 ### Getting around
 
@@ -124,6 +156,9 @@ Everything stays on this computer, in `~/.pesa-ledger` (set `PESA_LEDGER_HOME` t
     settings.json          currency, groups, categories, goals
     years/2026.json        a year's actual figures, budgets and notes
     backups/               the whole ledger, copied before the first change of each day (the last 60 such days kept)
+                           and before every update
+    lock.json              the PIN lock, when one is set (a scrypt hash, never the PIN)
+    updates/               the last update check, its preference, and update logs
 
 The folder and files are readable only by you. The server listens on 127.0.0.1 only (port 8768, next to Ecoscope
 Studio's 8765 and Docling Studio's 8766). Every request needs a session cookie set from the sign-in link, and
@@ -161,6 +196,18 @@ Settings → Import CSV (or the import choice on first start). Columns:
 Groups and categories are matched by name and created when new. Groups called something like *Income*, *Savings* or
 *Investments* get the matching type; anything else is spending. Export CSV writes the same format.
 
+### Take it to a spreadsheet
+
+Settings → Download (and the Year and Year in review pages):
+
+- **Excel workbook** of one year: Summary (against the same months of the year before), Month by month, Categories,
+  Budget vs actual, Net worth, Expenses and Health. Totals are formulas, money is formatted, headers stay in view.
+  The page works out the tables and the server writes the `.xlsx` with openpyxl.
+- **Tidy CSVs** of every year, one row per figure: `figures` (actual, budget and one-off per month and category),
+  `months`, `expenses`, `balances`. They start with a byte-order mark so Excel reads names right.
+
+Text in either is always written as text, so a note that starts with `=` can't run as a formula.
+
 ## Develop
 
     pixi run test           # API tests (pytest) and the money maths (vitest)
@@ -169,12 +216,16 @@ Groups and categories are matched by name and created when new. Groups called so
 
 ```
 backend/pesa_ledger/
-  app.py        HTTP API, sign-in, serving the page
+  app.py        HTTP API, sign-in, the PIN check, serving the page
   ledger.py     the files on disk, validation (pydantic), backups and restore
+  lock.py       the PIN lock (python -m pesa_ledger.lock reset)
+  updates.py    the daily update check and Update now; signing.py checks release signatures
+  workbook.py   the Excel workbook download
   launch.py     open / stop without a terminal
   autostart.py  start at login (LaunchAgent / systemd / Startup shortcut)
 frontend/src/
-  model/        types, the arithmetic (ledger.ts), CSV, example data: pure and unit-tested
+  model/        types, the arithmetic (ledger.ts), health checks and tips, the month plan, quick add, the year in
+                review, exports, CSV, example data: pure and unit-tested
   store.ts      the ledger in memory; changes show at once and save in the background
   views/        Home (OverviewView), Spending (MonthView), Budget, More and the pages under it, Settings
   ui/           amount inputs, tiles, charts
